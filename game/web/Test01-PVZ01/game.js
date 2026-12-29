@@ -11,13 +11,13 @@ const SAVE_KEY = 'fruity-guardians-v1';
 const defaultSave = () => ({
   coins: 120, stars: {}, unlocked: ['sunflower', 'berry', 'coconut'],
   upg: { sun: 0, val: 0, hp: 0, dmg: 0, cd: 0 },
-  claimed: {}, stats: { kills: 0, wins: 0, perfect: 0, night: 0, king: 0, garg: 0, chomp: 0 },
+  claimed: {}, stats: { kills: 0, wins: 0, perfect: 0, night: 0, king: 0, garg: 0, chomp: 0, yeti: 0, disarm: 0 },
   bestEndless: 0, mute: false,
 });
 let SV = defaultSave();
 try { Object.assign(SV, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { /* 新存档 */ }
 SV.upg = Object.assign({ sun: 0, val: 0, hp: 0, dmg: 0, cd: 0 }, SV.upg);
-SV.stats = Object.assign({ kills: 0, wins: 0, perfect: 0, night: 0, king: 0, garg: 0, chomp: 0 }, SV.stats);
+SV.stats = Object.assign({ kills: 0, wins: 0, perfect: 0, night: 0, king: 0, garg: 0, chomp: 0, yeti: 0, disarm: 0 }, SV.stats);
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SV)); } catch (e) { /* 隐私模式 */ } };
 
 /* ---------- 数据 ---------- */
@@ -32,8 +32,11 @@ const PLANTS = {
   chomper:   { name: '大嘴花', cost: 150, cd: 8, hp: 140, desc: '一口吞掉靠近的僵尸，然后咀嚼 12 秒' },
   lightning: { name: '闪电芦苇', cost: 225, cd: 9, hp: 120, dmg: 26, rate: 2.2, desc: '闪电链跳跃攻击最多 3 个目标' },
   melon:     { name: '西瓜投手', cost: 300, cd: 9, hp: 120, dmg: 80, rate: 2.8, desc: '抛物线重砸，溅射伤害，无视盾牌' },
+  torch:     { name: '火炬树桩', cost: 175, cd: 8, hp: 160, desc: '点燃穿过的蓝莓与孢子，伤害翻倍' },
+  magnet:    { name: '磁力菇', cost: 125, cd: 10, hp: 100, desc: '吸走盾牌、铁锅与跳跳杆，缴械僵尸' },
+  three:     { name: '三线射手', cost: 325, cd: 9, hp: 120, dmg: 20, rate: 1.6, desc: '同时射击本车道与上下相邻车道' },
 };
-const PLANT_ORDER = ['sunflower', 'berry', 'coconut', 'banana', 'ice', 'chili', 'shroom', 'chomper', 'lightning', 'melon'];
+const PLANT_ORDER = ['sunflower', 'berry', 'coconut', 'banana', 'ice', 'chili', 'shroom', 'chomper', 'lightning', 'melon', 'torch', 'magnet', 'three'];
 const ZOMBIES = {
   basic:  { name: '呆呆僵尸', hp: 100, speed: 22, dps: 30, coins: 5 },
   rabbit: { name: '兔兔跑者', hp: 80, speed: 40, dps: 30, coins: 6 },
@@ -46,6 +49,10 @@ const ZOMBIES = {
   shield: { name: '盾牌卫兵', hp: 300, speed: 18, dps: 35, coins: 12 },
   garg:   { name: '巨锤巨人', hp: 2200, speed: 10, dps: 0, coins: 150 },
   imp:    { name: '捣蛋小鬼', hp: 60, speed: 44, dps: 25, coins: 4 },
+  pogo:   { name: '弹簧跳跳', hp: 200, speed: 30, dps: 30, coins: 12 },
+  dancer: { name: '迪斯科舞者', hp: 340, speed: 18, dps: 35, coins: 20 },
+  catapult: { name: '投石车僵尸', hp: 500, speed: 14, dps: 0, coins: 25 },
+  yeti:   { name: '雪怪毛毛', hp: 900, speed: 26, dps: 40, coins: 80 },
 };
 const LEVELS = [
   { name: '阳光草坪', night: false, start: 150, waves: [ { at: 8, list: [['basic', 3, 4]] }, { at: 34, list: [['basic', 4, 3]] }, { at: 62, list: [['basic', 5, 2.2]] } ] },
@@ -66,6 +73,12 @@ const LEVELS = [
   { name: '巨锤阴影', night: true, start: 300, foe: 'garg', waves: [ { at: 10, list: [['shield', 2, 4], ['news', 3, 3]] }, { at: 34, list: [['garg', 1, 1], ['pot', 3, 3.5], ['cone', 3, 3]] }, { at: 62, list: [['garg', 1, 1], ['shield', 3, 3], ['rabbit', 6, 1.5]] } ] },
   { name: '全面战争', night: false, start: 300, foe: 'garg', hero: 'melon', waves: [ { at: 6, list: [['rabbit', 6, 1.6], ['cone', 4, 2.4]] }, { at: 30, list: [['vault', 4, 2.2], ['news', 4, 2.4], ['shield', 3, 3.5]] }, { at: 56, list: [['garg', 1, 1], ['pot', 4, 2.8], ['sheep', 4, 2.6], ['rabbit', 6, 1.3]] } ] },
   { name: '双王会', night: true, boss: true, start: 325, foe: 'garg', waves: [ { at: 8, list: [['shield', 3, 3.5], ['news', 4, 2.6]] }, { at: 32, list: [['garg', 1, 1], ['pot', 4, 3], ['vault', 4, 2.2]] }, { at: 60, list: [['king', 1, 1], ['garg', 1, 1], ['shield', 4, 2.8], ['rabbit', 8, 1.2]] } ] },
+  { name: '弹簧跳跳堂', night: false, start: 225, foe: 'pogo', hero: 'banana', waves: [ { at: 8, list: [['rabbit', 3, 2.5], ['pogo', 2, 4]] }, { at: 32, list: [['pogo', 4, 2.6], ['basic', 4, 2.4]] }, { at: 60, list: [['pogo', 5, 2], ['cone', 3, 3], ['rabbit', 5, 1.6]] } ] },
+  { name: '磁力之夜', night: true, start: 250, foe: 'shield', hero: 'magnet', waves: [ { at: 10, list: [['shield', 2, 4], ['basic', 4, 2.8]] }, { at: 34, list: [['pot', 3, 3.5], ['shield', 2, 4]] }, { at: 64, list: [['shield', 4, 2.6], ['pot', 3, 3], ['news', 3, 3]] } ] },
+  { name: '投篮大赛', night: false, start: 275, foe: 'catapult', hero: 'torch', waves: [ { at: 8, list: [['basic', 4, 2.6], ['catapult', 1, 1]] }, { at: 32, list: [['catapult', 2, 6], ['cone', 4, 2.6]] }, { at: 60, list: [['catapult', 2, 5], ['pot', 3, 3.5], ['rabbit', 6, 1.5]] } ] },
+  { name: '迪斯科午夜', night: true, start: 275, foe: 'dancer', hero: 'three', waves: [ { at: 10, list: [['dancer', 1, 1], ['news', 3, 3]] }, { at: 34, list: [['dancer', 2, 6], ['vault', 4, 2.4]] }, { at: 62, list: [['dancer', 2, 5], ['shield', 3, 3.5], ['rabbit', 6, 1.4]] } ] },
+  { name: '雪怪传说', night: false, start: 300, foe: 'yeti', hero: 'ice', waves: [ { at: 6, list: [['rabbit', 6, 1.6], ['cone', 4, 2.4]] }, { at: 30, list: [['yeti', 1, 1], ['pot', 4, 3], ['sheep', 3, 3.5]] }, { at: 58, list: [['yeti', 1, 1], ['vault', 4, 2.2], ['garg', 1, 1], ['rabbit', 6, 1.3]] } ] },
+  { name: '终焉狂欢', night: true, boss: true, start: 325, foe: 'dancer', waves: [ { at: 8, list: [['dancer', 1, 1], ['shield', 3, 3.5], ['pogo', 3, 3]] }, { at: 32, list: [['catapult', 2, 5], ['garg', 1, 1], ['pot', 4, 3]] }, { at: 60, list: [['king', 1, 1], ['garg', 1, 1], ['dancer', 1, 1], ['catapult', 1, 1], ['rabbit', 8, 1.2]] } ] },
 ];
 const SHOP = [
   { id: 'sun', name: '阳光背包', desc: '每局开场阳光 +50', max: 3, costs: [150, 300, 600], icon: 'sun' },
@@ -84,11 +97,13 @@ const ACH = [
   { id: 'king', name: '弑君者', desc: '击败僵尸大王', reward: 500, goal: 1, get: s => s.stats.king },
   { id: 'garg', name: '巨人猎手', desc: '击败巨锤巨人', reward: 400, goal: 1, get: s => s.stats.garg },
   { id: 'chomp', name: '大胃王', desc: '大嘴花累计吞噬 15 只僵尸', reward: 250, goal: 15, get: s => s.stats.chomp },
-  { id: 'allplant', name: '全员集合', desc: '解锁全部 10 种果灵', reward: 300, goal: 10, get: s => s.unlocked.length },
+  { id: 'allplant', name: '全员集合', desc: '解锁全部 13 种果灵', reward: 300, goal: 13, get: s => s.unlocked.length },
   { id: 'end10', name: '无尽十波', desc: '无尽模式撑过 10 波', reward: 300, goal: 10, get: s => s.bestEndless },
-  { id: 'finale', name: '草坪传说', desc: '通关最终关卡「双王会」', reward: 600, goal: 1, get: s => s.stars[17] ? 1 : 0 },
+  { id: 'yeti', name: '雪怪猎手', desc: '击倒逃跑前的雪怪毛毛', reward: 400, goal: 1, get: s => s.stats.yeti },
+  { id: 'disarm', name: '缴械专家', desc: '磁力菇累计缴械 10 件装备', reward: 250, goal: 10, get: s => s.stats.disarm },
+  { id: 'finale', name: '草坪传说', desc: '通关最终关卡「终焉狂欢」', reward: 600, goal: 1, get: s => s.stars[23] ? 1 : 0 },
 ];
-const UNLOCK_AT = { 1: 'banana', 3: 'ice', 5: 'chili', 7: 'shroom', 9: 'chomper', 11: 'lightning', 13: 'melon' };
+const UNLOCK_AT = { 1: 'banana', 3: 'ice', 5: 'chili', 7: 'shroom', 9: 'chomper', 11: 'lightning', 13: 'melon', 17: 'torch', 18: 'magnet', 20: 'three' };
 
 /* ---------- 音效 ---------- */
 const AU = (() => {
@@ -167,6 +182,12 @@ const AU = (() => {
       case 'rage': noise(t, 0.22, 0.3, 2400); sweep(240, 520, t, 0.2, 'sawtooth', 0.14); break;
       case 'throw': sweep(480, 900, t, 0.16, 'triangle', 0.22); break;
       case 'splat': noise(t, 0.16, 0.32, 700); pluck(170, t, 0.12, sfxGain, 'sine', 0.28); break;
+      case 'ignite': sweep(220, 980, t, 0.14, 'sawtooth', 0.16); noise(t, 0.12, 0.2, 2400); break;
+      case 'magnet': sweep(900, 300, t, 0.18, 'square', 0.14); pluck(1200, t + 0.14, 0.08, sfxGain, 'triangle', 0.16); break;
+      case 'boing': sweep(180, 620, t, 0.16, 'sine', 0.26); break;
+      case 'disco': [392, 494, 587, 784].forEach((fr, i) => pluck(fr, t + i * 0.06, 0.12, sfxGain, 'square', 0.12)); break;
+      case 'ball': sweep(520, 860, t, 0.14, 'triangle', 0.2); break;
+      case 'yeti': sweep(160, 60, t, 0.4, 'sawtooth', 0.3); noise(t, 0.3, 0.3, 300); break;
     }
   }
   function setMute(m) { if (master) master.gain.value = m ? 0 : 1; }
@@ -350,6 +371,8 @@ function startBattle(opt) {
 function buildTray() {
   const tray = $('#seed-tray'); tray.innerHTML = '';
   tray.classList.toggle('dense', PLANT_ORDER.length > 7);
+  tray.classList.toggle('mega', PLANT_ORDER.length > 10);
+  $('#stage').classList.toggle('mega-tray', PLANT_ORDER.length > 10);
   PLANT_ORDER.forEach((p, i) => {
     const d = PLANTS[p];
     const b = document.createElement('button');
@@ -396,7 +419,7 @@ const effCost = p => (p === 'shroom' && B && B.lv && B.lv.night) ? 0 : PLANTS[p]
 function placePlant(p, r, c) {
   const d = PLANTS[p];
   const hpMul = 1 + SV.upg.hp * 0.25;
-  B.plants.set(key(r, c), { type: p, r, c, hp: d.hp * hpMul, maxHp: d.hp * hpMul, timer: p === 'sunflower' ? 12 : rnd(0.3, 0.8), act: 0, fuse: p === 'chili' ? 0.9 : 0, chew: 0, hurt: 0, seed: rnd(0, 6) });
+  B.plants.set(key(r, c), { type: p, r, c, hp: d.hp * hpMul, maxHp: d.hp * hpMul, timer: p === 'sunflower' ? 12 : rnd(0.3, 0.8), act: 0, fuse: p === 'chili' ? 0.9 : 0, chew: 0, hurt: 0, hold: null, holdT: 0, seed: rnd(0, 6) });
   if (B.mode !== 'zen') B.sun -= effCost(p);
   B.cds[p] = B.cdMax[p];
   addParts(plantX(c), plantY(r) - 20, 10, '#c9f0ff', 120);
@@ -413,6 +436,10 @@ function makeZombie(type, row, x) {
   if (type === 'news') z.rage = false;
   if (type === 'cone') z.coneOff = false;
   if (type === 'garg') { z.smash = 1.2; z.smashAct = 0; z.threw = false; z.throwAct = 0; }
+  if (type === 'pogo') { z.pogo = 'on'; z.pogoState = 'ready'; z.jumpT = 0; z.jumpH = 0; }
+  if (type === 'dancer') { z.summon = 6; z.summonAct = 0; }
+  if (type === 'catapult') { z.halt = false; z.lob = 3.5; z.lobAct = 0; }
+  if (type === 'yeti') { z.flee = false; z.fleeT = 12; }
   return z;
 }
 function killZombie(z, byMower) {
@@ -425,6 +452,7 @@ function killZombie(z, byMower) {
   AU.sfx('hit');
   if (z.type === 'king') { SV.stats.king++; B.shake = 14; AU.sfx('boom'); }
   if (z.type === 'garg') { SV.stats.garg++; B.shake = 12; AU.sfx('smash'); }
+  if (z.type === 'yeti') { SV.stats.yeti++; B.shake = 10; addText(z.x, plantY(z.row) - 150, '雪怪击倒！', '#7fe3d2'); AU.sfx('yeti'); }
 }
 function melonImpact(s) {
   const gy = plantY(s.row) - 16;
@@ -457,15 +485,16 @@ function endlessWave(n) {
     : n < 5 ? ['basic', 'rabbit']
     : n < 8 ? ['basic', 'rabbit', 'sheep', 'cone']
     : n < 11 ? ['basic', 'rabbit', 'sheep', 'cone', 'pot', 'news']
-    : n < 14 ? ['basic', 'rabbit', 'sheep', 'cone', 'pot', 'news', 'vault', 'shield']
-    : ['rabbit', 'sheep', 'cone', 'pot', 'news', 'vault', 'shield', 'garg'];
+    : n < 14 ? ['basic', 'rabbit', 'sheep', 'cone', 'pot', 'news', 'vault', 'shield', 'pogo']
+    : ['rabbit', 'sheep', 'cone', 'pot', 'news', 'vault', 'shield', 'pogo', 'dancer', 'catapult', 'garg'];
   const count = 4 + n * 2;
   const gap = Math.max(0.7, 2.6 - n * 0.12);
   const boss = n % 5 === 0 ? 'king' : (n % 7 === 0 ? 'garg' : null);
-  B.endlessTotal = count + (boss ? 1 : 0);
+  B.endlessTotal = count + (boss ? 1 : 0) + (n >= 8 && n % 4 === 0 ? 1 : 0);
   B.endlessKilled = 0;
   for (let i = 0; i < count; i++) B.queue.push({ time: B.elapsed + 1 + i * gap, type: pool[ri(0, pool.length - 1)] });
   if (boss) B.queue.push({ time: B.elapsed + 2 + count * gap, type: boss });
+  if (n >= 8 && n % 4 === 0) B.queue.push({ time: B.elapsed + 3 + count * gap, type: 'yeti' });
   B.queue.sort((a, b) => a.time - b.time);
   $('#battle-tag').textContent = '无尽挑战 · 第 ' + n + ' 波';
   banner(boss === 'king' ? '第 ' + n + ' 波 · 大王驾到！' : boss === 'garg' ? '第 ' + n + ' 波 · 巨锤来袭！' : '第 ' + n + ' 波');
@@ -611,6 +640,37 @@ function update(dt) {
         B.shots.push({ x: px + 20, y: py - 60, row: p.r, kind: 'melon', dmg: PLANTS.melon.dmg * dmgMul, splash: 40 * dmgMul, vx: dist / T, vy: 44 / T - 310 * T, g: 620, t: 0 });
         AU.sfx('shoot');
       }
+    } else if (p.type === 'magnet') {
+      if (p.holdT > 0) { p.holdT -= dt; if (p.holdT <= 0) p.hold = null; }
+      else {
+        p.timer -= dt;
+        if (p.timer <= 0) {
+          const dist = z => Math.hypot(z.x - px, (z.row - p.r) * 100);
+          const metal = B.zombies.filter(z => !z.dying && dist(z) < 300)
+            .map(z => ({ z, item: z.type === 'shield' && !z.disarmed ? 'shield' : z.type === 'pot' && !z.potOff ? 'pot' : z.type === 'pogo' && z.pogo === 'on' ? 'pogo' : null }))
+            .filter(m => m.item).sort((a, b) => dist(a.z) - dist(b.z))[0];
+          if (metal) {
+            p.timer = 6; p.act = 1; p.hold = metal.item; p.holdT = 3;
+            const z = metal.z;
+            if (metal.item === 'shield') z.disarmed = true;
+            if (metal.item === 'pot') z.potOff = true;
+            if (metal.item === 'pogo') { z.pogo = 'off'; z.jumpH = 0; }
+            SV.stats.disarm++;
+            addParts(z.x, plantY(z.row) - 70, 8, '#b8c4cc', 170, 'star');
+            addText(z.x, plantY(z.row) - 120, '缴械！', '#4dd9c0');
+            AU.sfx('magnet');
+          } else p.timer = 0.5;
+        }
+      }
+    } else if (p.type === 'three') {
+      p.timer -= dt;
+      const rows = [p.r - 1, p.r, p.r + 1].filter(r => r >= 0 && r < 5);
+      const target = rows.some(r => B.zombies.some(z => z.row === r && !z.dying && z.x > px + 10 && z.x < W + 60));
+      if (p.timer <= 0 && target) {
+        p.timer = PLANTS.three.rate; p.act = 1;
+        rows.forEach((r, i) => B.shots.push({ x: px + 30, y: py - 74 + i * 22, row: r, kind: 'berry', dmg: PLANTS.three.dmg * dmgMul, t: 0, ty: plantY(r) - 52, conv: true }));
+        AU.sfx('shoot');
+      }
     }
   }
   // 子弹
@@ -622,7 +682,28 @@ function update(dt) {
       else if (s.x > W + 60) B.shots.splice(i, 1);
       continue;
     }
+    if (s.kind === 'ball') {
+      s.vy += s.g * dt; s.x += s.vx * dt; s.y += s.vy * dt;
+      if (s.y >= plantY(s.row) - 30) {
+        const tp = B.plants.get(s.targetK);
+        B.shake = Math.max(B.shake, 7);
+        addParts(s.x, plantY(s.row) - 40, 12, '#e8843a', 190);
+        AU.sfx('smash');
+        if (tp) {
+          B.plants.delete(s.targetK); B.lost++;
+          addParts(plantX(tp.c), plantY(tp.r) - 30, 14, '#6cbf4a', 200);
+          addText(plantX(tp.c), plantY(tp.r) - 80, '砸扁！', '#ff5a4e');
+        }
+        B.shots.splice(i, 1);
+      } else if (s.x < 140) B.shots.splice(i, 1);
+      continue;
+    }
     s.x += 430 * dt;
+    if (s.conv) s.y += (s.ty - s.y) * Math.min(1, dt * 10);
+    if (!s.lit && (s.kind === 'berry' || s.kind === 'spore')) {
+      const tp = Array.from(B.plants.values()).find(pp => pp.type === 'torch' && pp.r === s.row && Math.abs(plantX(pp.c) - s.x) < 34);
+      if (tp) { s.lit = true; s.kind = 'fire'; s.dmg *= 2; tp.act = 1; addParts(s.x, s.y, 6, '#ff8a5c', 140); AU.sfx('ignite'); }
+    }
     if (s.kind === 'spore') {
       s.dist += 430 * dt;
       if (s.dist > 345) { addParts(s.x, s.y, 4, '#d8b8f0', 70); B.shots.splice(i, 1); continue; }
@@ -630,11 +711,11 @@ function update(dt) {
     const hit = B.zombies.find(z => z.row === s.row && !z.dying && Math.abs(z.x - s.x) < 26);
     if (hit) {
       let dmg = s.dmg;
-      const straight = s.kind === 'berry' || s.kind === 'ice' || s.kind === 'spore';
-      if (hit.type === 'shield' && straight) { dmg *= 0.25; addParts(s.x - 14, s.y, 4, '#b8c4cc', 110); }
+      const straight = s.kind === 'berry' || s.kind === 'ice' || s.kind === 'spore' || s.kind === 'fire';
+      if (hit.type === 'shield' && !hit.disarmed && straight) { dmg *= 0.25; addParts(s.x - 14, s.y, 4, '#b8c4cc', 110); }
       hurt(hit, dmg);
-      if (s.kind === 'ice') hit.slow = Math.max(hit.slow, hit.type === 'shield' ? 1.5 : 3);
-      addParts(s.x, s.y, 5, s.kind === 'ice' ? '#7fe3d2' : s.kind === 'spore' ? '#b98ae8' : '#5aa7e8', 120);
+      if (s.kind === 'ice') hit.slow = Math.max(hit.slow, hit.type === 'shield' && !hit.disarmed ? 1.5 : 3);
+      addParts(s.x, s.y, 5, s.kind === 'ice' ? '#7fe3d2' : s.kind === 'spore' ? '#b98ae8' : s.kind === 'fire' ? '#ff8a5c' : '#5aa7e8', 120);
       AU.sfx('hit');
       B.shots.splice(i, 1);
     } else if (s.x > W + 40) B.shots.splice(i, 1);
@@ -667,21 +748,52 @@ function update(dt) {
         AU.sfx('throw');
       }
     }
+    if (z.type === 'dancer') {
+      z.summonAct = Math.max(0, z.summonAct - dt * 2);
+      z.summon -= dt;
+      if (z.summon <= 0 && B.zombies.length < 40) {
+        z.summon = 9; z.summonAct = 1;
+        [z.row - 1, z.row + 1].filter(r => r >= 0 && r < 5).forEach(r => B.zombies.push(makeZombie('rabbit', r, z.x + 30)));
+        addText(z.x, plantY(z.row) - 130, '伴舞上场！', '#ff4f9a');
+        addParts(z.x, plantY(z.row) - 80, 10, '#ff4f9a', 180, 'star');
+        AU.sfx('disco');
+      }
+    }
+    if (z.type === 'yeti' && !z.flee) {
+      z.fleeT -= dt;
+      if (z.fleeT <= 0 || z.x < 650) {
+        z.flee = true; z.eat = false;
+        addText(z.x, plantY(z.row) - 140, '雪怪溜了！', '#7fe3d2');
+        AU.sfx('throw');
+      }
+    }
     if (z.type === 'vault' && z.vault === 'ready') {
       const p = Array.from(B.plants.values()).find(pp => pp.r === z.row && plantX(pp.c) > z.x - 95 && plantX(pp.c) < z.x - 8);
       if (p) { z.vault = 'jump'; z.jumpT = 0; z.vaultFrom = z.x; AU.sfx('vault'); }
     }
-    if (z.type === 'vault' && z.vault === 'jump') {
+    if (z.type === 'pogo' && z.pogo === 'on' && z.pogoState === 'ready') {
+      const p = Array.from(B.plants.values()).find(pp => pp.r === z.row && plantX(pp.c) > z.x - 95 && plantX(pp.c) < z.x - 8);
+      if (p) { z.pogoState = 'jump'; z.jumpT = 0; z.vaultFrom = z.x; AU.sfx('boing'); }
+    }
+    const jumping = (z.type === 'vault' && z.vault === 'jump') || (z.type === 'pogo' && z.pogo === 'on' && z.pogoState === 'jump');
+    if (jumping) {
       z.jumpT += dt;
-      const k = Math.min(1, z.jumpT / 0.62);
-      z.x = z.vaultFrom - 155 * k;
-      z.jumpH = Math.sin(Math.PI * k) * 95;
+      const dur = z.type === 'vault' ? 0.62 : 0.5, span = z.type === 'vault' ? 155 : 120, hgt = z.type === 'vault' ? 95 : 46;
+      const k = Math.min(1, z.jumpT / dur);
+      z.x = z.vaultFrom - span * k;
+      z.jumpH = Math.sin(Math.PI * k) * hgt;
       z.eat = false;
-      if (k >= 1) { z.vault = 'done'; z.jumpH = 0; addParts(z.x, plantY(z.row), 6, '#c9f0ff', 100); }
+      if (k >= 1) {
+        if (z.type === 'vault') z.vault = 'done'; else z.pogoState = 'ready';
+        z.jumpH = 0; addParts(z.x, plantY(z.row), 6, '#c9f0ff', 100);
+      }
     } else {
       const speed = z.type === 'vault' ? (z.vault === 'done' ? 18 : 34)
         : z.type === 'news' ? (z.rage ? 46 : 16)
         : z.type === 'cone' ? (z.coneOff ? 27 : 22)
+        : z.type === 'pogo' ? (z.pogo === 'on' ? 30 : 20)
+        : z.type === 'pot' ? (z.potOff ? 24 : 20)
+        : z.type === 'yeti' ? (z.flee ? -52 : 26)
         : d.speed;
       const slowMul = z.slow > 0 ? 0.45 : 1;
       if (z.type === 'garg') {
@@ -698,6 +810,27 @@ function update(dt) {
             AU.sfx('smash');
           }
         } else z.x -= speed * slowMul * dt;
+      } else if (z.type === 'catapult') {
+        z.lobAct = Math.max(0, z.lobAct - dt * 3);
+        if (!z.halt && z.x <= 980) z.halt = true;
+        z.eat = false;
+        if (z.halt) {
+          z.lob -= dt;
+          if (z.lob <= 0) {
+            const tp = Array.from(B.plants.values()).filter(p => p.r === z.row).sort((a, b) => b.c - a.c)[0];
+            if (tp) {
+              z.lob = 4.5; z.lobAct = 1;
+              const dist = plantX(tp.c) - z.x;
+              const T = clamp(Math.abs(dist) / 380, 0.45, 1.4);
+              B.shots.push({ x: z.x - 16, y: plantY(z.row) - 74, row: z.row, kind: 'ball', vx: dist / T, vy: 44 / T - 310 * T, g: 620, t: 0, targetK: key(tp.r, tp.c) });
+              AU.sfx('ball');
+            } else z.halt = false;
+          }
+        } else z.x -= speed * slowMul * dt;
+      } else if (z.flee) {
+        z.eat = false;
+        z.x -= speed * slowMul * dt;
+        if (z.x > W + 60) { B.zombies.splice(i, 1); toast('雪怪毛毛跑掉了…'); continue; }
       } else {
         const target = Array.from(B.plants.values()).find(p => p.r === z.row && plantX(p.c) > z.x - 62 && plantX(p.c) < z.x - 4);
         if (target) {
@@ -834,7 +967,7 @@ function render() {
       cx.save(); cx.translate(plantX(p.c), plantY(p.r));
       if (p.hurt > 0) cx.translate(rnd(-2.5, 2.5), rnd(-1.5, 1.5));
       if (B.hover && B.shovel && B.hover.r === r && B.hover.c === p.c) cx.globalAlpha = 0.6;
-      ART.plant(cx, p.type, B.t + p.seed, { act: p.act, hp: p.hp / p.maxHp, fuse: p.type === 'chili' ? 1 - p.fuse / 0.9 : 0, chew: p.chew > 0 ? p.chew / 12 : 0, seed: p.seed });
+      ART.plant(cx, p.type, B.t + p.seed, { act: p.act, hp: p.hp / p.maxHp, fuse: p.type === 'chili' ? 1 - p.fuse / 0.9 : 0, chew: p.chew > 0 ? p.chew / 12 : 0, hold: p.hold, seed: p.seed });
       cx.restore();
       if (p.hp < p.maxHp && p.type !== 'chili') {
         const x = plantX(p.c), y = plantY(p.r) - 100;
@@ -852,10 +985,10 @@ function render() {
       cx.save(); cx.translate(z.x, plantY(r) + 4);
       const hk = z.hit || 0;
       if (hk > 0) cx.scale(1 + hk * 0.8, 1 - hk * 0.6);
-      ART.zombie(cx, z.type, B.t + z.seed, { eat: z.eat, slow: z.slow > 0, dying: z.dying, hp: z.hp / z.maxHp, seed: z.seed, jump: z.jumpH || 0, vault: z.vault, rage: z.rage, coneOff: z.coneOff, smash: z.smashAct || 0, threw: z.threw });
+      ART.zombie(cx, z.type, B.t + z.seed, { eat: z.eat, slow: z.slow > 0, dying: z.dying, hp: z.hp / z.maxHp, seed: z.seed, jump: z.jumpH || 0, vault: z.vault, rage: z.rage, coneOff: z.coneOff, smash: z.smashAct || 0, threw: z.threw, pogoOff: z.pogo === 'off', disarmed: z.disarmed, potOff: z.potOff, summon: z.summonAct || 0, flee: z.flee, lob: z.lobAct || 0 });
       cx.restore();
       if (!z.dying && z.hp < z.maxHp) {
-        const y = plantY(r) - (z.type === 'king' || z.type === 'garg' ? 175 : z.type === 'imp' ? 72 : 116);
+        const y = plantY(r) - (z.type === 'king' || z.type === 'garg' ? 175 : z.type === 'imp' ? 72 : z.type === 'yeti' ? 126 : z.type === 'catapult' ? 150 : 116);
         cx.fillStyle = '#3b3a46aa'; ART.rr(cx, z.x - 24, y, 48, 7, 4); cx.fill();
         cx.fillStyle = '#ff5a4e'; ART.rr(cx, z.x - 22, y + 1.5, 44 * clamp(z.hp / z.maxHp, 0, 1), 4, 2); cx.fill();
       }

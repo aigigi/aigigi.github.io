@@ -13,6 +13,9 @@ const ART = (() => {
     chomper:   { body: '#6cbf4a', dark: '#4a9a30', mouth: '#7a3b3b', lip: '#ff8a5c' },
     lightning: { bulb: '#ffd23e', glow: '#fff3c9', stem: '#6cbf4a', spark: '#7fe3d2' },
     melon:     { body: '#4a9a30', stripe: '#2e7a1e', arm: '#8a5a2b', basket: '#c99a6b' },
+    torch:     { body: '#a9744f', dark: '#8a5a3b', ring: '#c99a6b', flame: '#ff8a5c', flame2: '#ffd23e' },
+    magnet:    { cap: '#ff5a4e', dark: '#d63a30', spot: '#fff3c9', stem: '#f5ead8', metal: '#b8c4cc' },
+    three:     { body: '#6cbf4a', dark: '#4a9a30', leaf: '#8fc452' },
     zbasic:    { head: '#9fb8a4', body: '#4a6fa5', dark: '#3a5a8c' },
     zrabbit:   { hood: '#fdf6ee', inner: '#ff9eb5' },
     zsheep:    { wool: '#fdf6ee', horn: '#e8b06b' },
@@ -24,6 +27,10 @@ const ART = (() => {
     zshield:   { shield: '#4dd9c0', dark: '#2bb39c', rim: '#b8c4cc' },
     zgarg:     { body: '#5a4a6a', dark: '#3e3350', head: '#7a8a7e', hammer: '#8a5a2b' },
     zimp:      { body: '#ff9eb5', dark: '#e07a95' },
+    zpogo:     { helmet: '#ff5a4e', dark: '#d63a30', stick: '#b8c4cc', spring: '#8fa0ac' },
+    zdancer:   { suit: '#ff4f9a', dark: '#d63a7a', afro: '#3a3a46', chain: '#ffd23e' },
+    zcatapult: { wood: '#a9744f', dark: '#8a5a3b', ball: '#e8843a', line: '#8a4a1e' },
+    zyeti:     { fur: '#fdf6ee', dark: '#d8d0c0', face: '#7fe3d2', ice: '#bff4ea' },
     blush: '#ff9eb5',
   };
 
@@ -274,26 +281,84 @@ const ART = (() => {
         c.restore();
         break;
       }
+      case 'torch': {
+        rr(c, -20, -46, 40, 46, 8); c.fillStyle = P.torch.body; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
+        line(c, [[-20, -30], [20, -30]], 3, P.torch.dark);
+        line(c, [[-20, -16], [20, -16]], 3, P.torch.dark);
+        ell(c, 0, -46, 20, 7, P.torch.ring, 3.5);
+        face(c, 0, -24, 0.6, { ex: 8, er: 4.5, mouth: act > 0.3 ? 'o' : 'smile' });
+        c.save(); c.translate(0, -50);
+        const fl = 1 + Math.sin(t * 9) * 0.12 + act * 0.5;
+        c.scale(fl, fl);
+        c.beginPath(); c.moveTo(-14, 0); c.quadraticCurveTo(-16, -18, -4, -26); c.quadraticCurveTo(-2, -14, 4, -20); c.quadraticCurveTo(14, -12, 12, 0); c.closePath();
+        c.fillStyle = P.torch.flame; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
+        c.beginPath(); c.moveTo(-7, 0); c.quadraticCurveTo(-6, -12, 0, -16); c.quadraticCurveTo(6, -10, 6, 0); c.closePath();
+        c.fillStyle = P.torch.flame2; c.fill();
+        c.restore();
+        break;
+      }
+      case 'magnet': {
+        stem(c, 30);
+        c.save(); c.translate(0, -34 + bob * 0.6);
+        ell(c, 0, 6, 18, 11, P.magnet.stem, 3.5);
+        c.beginPath(); c.arc(0, 0, 22, Math.PI, 0); c.closePath();
+        c.fillStyle = P.magnet.cap; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
+        circ(c, -9, -10, 4, P.magnet.spot, 0); circ(c, 7, -14, 3, P.magnet.spot, 0);
+        face(c, 0, 5, 0.55, { ex: 7, er: 4, mouth: act > 0.3 ? 'o' : 'smile' });
+        c.save(); c.translate(0, -26); c.rotate(Math.sin(t * 2) * 0.1 + act * 0.4);
+        c.beginPath(); c.arc(0, 0, 12, Math.PI, 0); c.lineWidth = 9; c.strokeStyle = P.magnet.metal; c.stroke();
+        c.lineWidth = 3; c.strokeStyle = INK;
+        c.beginPath(); c.arc(0, 0, 16.5, Math.PI, 0); c.stroke();
+        c.beginPath(); c.arc(0, 0, 7.5, Math.PI, 0); c.stroke();
+        rr(c, -16.5, -2, 9, 8, 2); c.fillStyle = '#ff5a4e'; c.fill(); c.stroke();
+        rr(c, 7.5, -2, 9, 8, 2); c.fillStyle = '#4dd9c0'; c.fill(); c.stroke();
+        c.restore();
+        if (o.hold) {
+          c.save(); c.translate(0, -56); c.rotate(t * 3); c.scale(0.5, 0.5);
+          c.lineWidth = 4; c.strokeStyle = INK;
+          if (o.hold === 'shield') { rr(c, -13, -20, 26, 40, 9); c.fillStyle = '#4dd9c0'; c.fill(); c.stroke(); }
+          else if (o.hold === 'pot') { rr(c, -18, -12, 36, 20, 5); c.fillStyle = '#b8c4cc'; c.fill(); c.stroke(); }
+          else { line(c, [[0, -16], [0, 16]], 5, '#b8c4cc'); ell(c, 0, 18, 7, 3.5, '#ff5a4e', 3); }
+          c.restore();
+        }
+        c.restore();
+        break;
+      }
+      case 'three': {
+        stem(c, 46);
+        leaf(c, -10, -14, 10, -0.5, P.three.leaf); leaf(c, 10, -10, 9, 0.6, P.three.leaf);
+        for (let i = 0; i < 3; i++) {
+          const hy = -40 - i * 24 + bob * (0.6 + i * 0.2);
+          c.save(); c.translate(act * (i === 1 ? 2.4 : 1.6), hy);
+          circ(c, 0, 0, 15, P.three.body, 4);
+          ell(c, 12, 0, 8, 6, P.three.dark, 3);
+          face(c, -2, -1, 0.42, { ex: 5, er: 3, look: 2, mouth: act > 0.3 ? 'o' : 'smile' });
+          leaf(c, -4, -14, 6, -Math.PI * 0.6);
+          c.restore();
+        }
+        break;
+      }
     }
     c.restore();
   }
 
   /* ---------- 僵尸 ---------- */
   function zombie(c, type, t, o = {}) {
-    const walk = o.eat ? 0 : Math.sin(t * (type === 'imp' ? 13 : type === 'garg' ? 4 : 7) + (o.seed || 0));
+    const walk = o.eat ? 0 : Math.sin(t * (type === 'imp' ? 13 : type === 'garg' ? 4 : type === 'pogo' ? 9 : type === 'dancer' ? 6 : type === 'catapult' ? 3 : type === 'yeti' ? 5 : 7) + (o.seed || 0));
     const bob = Math.abs(walk) * (type === 'garg' ? 4 : 3);
-    const sc = type === 'king' ? 1.55 : type === 'garg' ? 1.95 : type === 'imp' ? 0.62 : 1;
+    const sc = type === 'king' ? 1.55 : type === 'garg' ? 1.95 : type === 'imp' ? 0.62 : type === 'yeti' ? 1.25 : type === 'catapult' ? 1.1 : type === 'dancer' ? 1.05 : 1;
     const jump = o.jump || 0;
     c.save();
     c.scale(sc, sc);
+    if (o.flee) c.scale(-1, 1);
     c.lineJoin = 'round'; c.lineCap = 'round';
     if (o.dying) { c.rotate(o.dying * 1.4); c.globalAlpha *= 1 - o.dying; }
     c.translate(0, -bob - jump);
     const lean = o.eat ? 0.14 + Math.sin(t * 14) * 0.05 : (type === 'vault' && o.vault !== 'done' ? 0.16 : 0.05);
     c.rotate(-lean * 0.4);
-    const bodyCol = type === 'king' ? P.zking.robe : type === 'garg' ? P.zgarg.body : type === 'imp' ? P.zimp.body : P.zbasic.body;
-    const darkCol = type === 'king' ? P.zking.dark : type === 'garg' ? P.zgarg.dark : type === 'imp' ? P.zimp.dark : P.zbasic.dark;
-    const headCol = type === 'garg' ? P.zgarg.head : P.zbasic.head;
+    const bodyCol = type === 'king' ? P.zking.robe : type === 'garg' ? P.zgarg.body : type === 'imp' ? P.zimp.body : type === 'dancer' ? P.zdancer.suit : type === 'yeti' ? P.zyeti.fur : P.zbasic.body;
+    const darkCol = type === 'king' ? P.zking.dark : type === 'garg' ? P.zgarg.dark : type === 'imp' ? P.zimp.dark : type === 'dancer' ? P.zdancer.dark : type === 'yeti' ? P.zyeti.dark : P.zbasic.dark;
+    const headCol = type === 'garg' ? P.zgarg.head : type === 'yeti' ? P.zyeti.face : P.zbasic.head;
     // 腿
     const leg = walk * (type === 'garg' ? 10 : 8);
     if (jump > 0) {
@@ -308,7 +373,13 @@ const ART = (() => {
     // 身体
     rr(c, -20, -58, 40, 40, 12);
     c.fillStyle = bodyCol; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
-    if (type === 'king') {
+    if (type === 'dancer') {
+      c.beginPath(); c.moveTo(-12, -54); c.quadraticCurveTo(0, -40, 12, -54); c.lineWidth = 3.5; c.strokeStyle = P.zdancer.chain; c.stroke();
+      circ(c, 0, -42, 4.5, P.zdancer.chain, 2.5);
+      line(c, [[-20, -46], [-14, -46]], 3, P.zdancer.dark); line(c, [[14, -46], [20, -46]], 3, P.zdancer.dark);
+    } else if (type === 'yeti') {
+      for (let i = 0; i < 5; i++) circ(c, -16 + i * 8, -20 + (i % 2) * 4, 6, P.zyeti.fur, 2.5);
+    } else if (type === 'king') {
       c.beginPath(); c.moveTo(-20, -52); c.quadraticCurveTo(-38, -30, -30, -4); c.lineTo(-18, -18); c.closePath();
       c.fillStyle = P.zking.dark; c.fill(); c.stroke();
     } else if (type === 'garg') {
@@ -343,6 +414,13 @@ const ART = (() => {
         c.beginPath(); c.arc(0, 4, 5, 0, Math.PI); c.lineWidth = 2.5; c.strokeStyle = INK; c.stroke();
         c.restore();
       }
+    } else if (type === 'dancer' && (o.summon || 0) > 0.2) {
+      const wv = Math.sin(t * 10) * 4;
+      line(c, [[-14, -50], [-26, -74 + wv]], 8, bodyCol);
+      circ(c, -27, -76 + wv, 6.5, headCol, 3.5);
+      line(c, [[14, -50], [26, -74 - wv]], 8, bodyCol);
+      circ(c, 27, -76 - wv, 6.5, headCol, 3.5);
+      star(c, -34, -88, 6, P.zdancer.chain, t * 4); star(c, 34, -90, 5, '#fff3c9', t * 3);
     } else {
       line(c, [[-14, -50], [-30 - arm, -44]], 8, bodyCol);
       circ(c, -32 - arm, -44, 6.5, headCol, 3.5);
@@ -350,7 +428,25 @@ const ART = (() => {
       circ(c, -26 + arm, -38, 6.5, headCol, 3.5);
     }
     // 手持道具
-    if (type === 'vault' && o.vault !== 'done') {
+    if (type === 'pogo' && !o.pogoOff) {
+      line(c, [[-2, -20], [-2, 14]], 6, P.zpogo.stick);
+      for (let i = 0; i < 3; i++) line(c, [[-8, 2 + i * 4], [4, 4 + i * 4]], 3, P.zpogo.spring);
+      line(c, [[-12, -18], [8, -18]], 5, P.zpogo.stick);
+      ell(c, -2, 16, 9, 4, P.zpogo.helmet, 3);
+    } else if (type === 'catapult') {
+      c.save(); c.translate(-30, -6);
+      circ(c, -12, 6, 10, '#3a3a46', 3.5); circ(c, 16, 6, 10, '#3a3a46', 3.5);
+      circ(c, -12, 6, 3.5, '#b8c4cc', 2); circ(c, 16, 6, 3.5, '#b8c4cc', 2);
+      rr(c, -26, -18, 56, 20, 5); c.fillStyle = P.zcatapult.wood; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
+      line(c, [[-26, -8], [30, -8]], 3, P.zcatapult.dark);
+      c.save(); c.translate(20, -18); c.rotate(-0.5 - (o.lob || 0) * 1.2);
+      line(c, [[0, 0], [0, -26]], 6, P.zcatapult.dark);
+      c.beginPath(); c.arc(0, -30, 9, Math.PI * 0.9, Math.PI * 2.1); c.lineWidth = 4; c.strokeStyle = P.zcatapult.wood; c.stroke();
+      if ((o.lob || 0) < 0.4) { circ(c, 0, -32, 8, P.zcatapult.ball, 3); line(c, [[-8, -32], [8, -32]], 2, P.zcatapult.line); }
+      c.restore();
+      circ(c, -18, -24, 7, P.zcatapult.ball, 3); line(c, [[-25, -24], [-11, -24]], 2, P.zcatapult.line);
+      c.restore();
+    } else if (type === 'vault' && o.vault !== 'done') {
       line(c, [[-30 - arm, -44], [-34, 8]], 5, P.zvault.pole);
       line(c, [[-34, -6], [-34, 2]], 7, P.zvault.band);
       ell(c, -34, 10, 7, 3.5, P.zvault.band, 3);
@@ -365,7 +461,7 @@ const ART = (() => {
         c.save(); c.rotate(0.45); rr(c, 4, -12, 14, 20, 2); c.fillStyle = P.znews.paper; c.fill(); c.stroke(); c.restore();
       }
       c.restore();
-    } else if (type === 'shield') {
+    } else if (type === 'shield' && !o.disarmed) {
       c.save(); c.translate(-34, -40);
       rr(c, -13, -32, 26, 66, 11); c.fillStyle = P.zshield.shield; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
       rr(c, -9, -28, 18, 58, 8); c.fillStyle = P.zshield.dark; c.fill();
@@ -375,6 +471,11 @@ const ART = (() => {
     }
     // 头
     c.save(); c.translate(-2, -78 + (o.eat ? Math.sin(t * 14) * 2 : 0));
+    if (type === 'dancer') {
+      circ(c, 0, -8, 30, P.zdancer.afro, 4);
+      circ(c, -20, -18, 9, P.zdancer.afro, 3); circ(c, 20, -18, 9, P.zdancer.afro, 3);
+      star(c, 14, -32, 5, P.zdancer.chain, t * 2);
+    }
     circ(c, 0, 0, 24, headCol, 4);
     if (type === 'rabbit') {
       c.save();
@@ -392,7 +493,7 @@ const ART = (() => {
       }
       c.save(); c.rotate(-0.3); ell(c, -26, -6, 8, 5, P.zsheep.horn, 3); c.restore();
       c.save(); c.rotate(0.3); ell(c, 26, -6, 8, 5, P.zsheep.horn, 3); c.restore();
-    } else if (type === 'pot') {
+    } else if (type === 'pot' && !o.potOff) {
       c.save(); c.translate(0, -18);
       rr(c, -24, -18, 48, 26, 6); c.fillStyle = P.zpot.pot; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
       rr(c, -28, 6, 56, 7, 3); c.fillStyle = P.zpot.dark; c.fill(); c.stroke();
@@ -419,10 +520,22 @@ const ART = (() => {
     } else if (type === 'imp') {
       line(c, [[-2, -24], [6, -31]], 2.5);
       line(c, [[2, -24], [-4, -32]], 2.5);
+    } else if (type === 'pogo') {
+      c.beginPath(); c.arc(0, -6, 25, Math.PI, Math.PI * 2); c.closePath();
+      c.fillStyle = P.zpogo.helmet; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
+      line(c, [[-25, -6], [25, -6]], 4, P.zpogo.dark);
+      circ(c, 0, -28, 4, P.zpogo.dark, 2.5);
+    } else if (type === 'yeti') {
+      for (let i = 0; i < 5; i++) circ(c, -20 + i * 10, -20 + (i % 2) * 3, 7, P.zyeti.fur, 2.5);
+      star(c, -18, -30, 6, P.zyeti.ice, t); star(c, 16, -32, 5, P.zyeti.ice, t * 1.3);
+    } else if (type === 'catapult') {
+      c.beginPath(); c.arc(0, -8, 22, Math.PI, Math.PI * 2); c.closePath();
+      c.fillStyle = '#8a5a2b'; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
+      line(c, [[-26, -8], [2, -8]], 3.5);
     }
     // 脸
     const er = type === 'king' || type === 'garg' ? 8 : 9;
-    const angry = type === 'garg' || type === 'imp' || (type === 'news' && o.rage);
+    const angry = type === 'garg' || type === 'imp' || type === 'yeti' || (type === 'news' && o.rage);
     ell(c, -8, -2, er, er * 1.1, '#fff', 3);
     circ(c, -9, -1, er * 0.4, INK, 0);
     ell(c, 10, -2, er * 0.72, er * 0.85, '#fff', 3);
@@ -432,6 +545,7 @@ const ART = (() => {
       ell(c, -8, -2, 11, 12, null, 2.5); ell(c, 10, -2, 9, 10, null, 2.5); line(c, [[-1, -3], [3, -3]], 2.5);
     }
     c.globalAlpha *= 0.7; ell(c, -18, 8, 5, 3.2, P.blush, 0); ell(c, 18, 8, 5, 3.2, P.blush, 0); c.globalAlpha /= 0.7;
+    if (o.disarmed || o.potOff || o.pogoOff) ell(c, 24, -16, 4, 6, '#7fe3d2', 2);
     c.lineWidth = 3; c.strokeStyle = INK;
     c.beginPath();
     if (o.eat || (type === 'garg' && (o.smash || 0) > 0.3)) { c.ellipse(2, 12, 6, 5 + Math.abs(Math.sin(t * 14)) * 4, 0, 0, Math.PI * 2); c.fillStyle = '#7a3b3b'; c.fill(); c.stroke(); }
@@ -511,6 +625,21 @@ const ART = (() => {
       for (let i = -1; i <= 1; i++) line(c, [[i * 9 - 3, -16], [i * 9 + 3, 16]], 4, '#2e7a1e');
       c.restore();
       c.globalAlpha *= 0.35; circ(c, -4, -5, 4, '#fff', 0); c.globalAlpha /= 0.35;
+    } else if (kind === 'fire') {
+      c.globalAlpha *= 0.55;
+      c.beginPath(); c.moveTo(-8, -4); c.quadraticCurveTo(-22, -2, -26, 4); c.quadraticCurveTo(-18, 6, -8, 6); c.closePath();
+      c.fillStyle = '#ff8a5c'; c.fill();
+      c.globalAlpha /= 0.55;
+      circ(c, 0, 0, 10, '#ff8a5c', 3);
+      circ(c, 0, 0, 6, '#ffd23e', 0);
+      c.globalAlpha *= 0.5; circ(c, -3, -3, 3, '#fff', 0); c.globalAlpha /= 0.5;
+      star(c, 6, -9, 4, '#ffd23e', t * 6);
+    } else if (kind === 'ball') {
+      c.rotate(t * 7);
+      circ(c, 0, 0, 12, '#e8843a', 3.5);
+      line(c, [[-12, 0], [12, 0]], 2.5, '#8a4a1e');
+      c.beginPath(); c.arc(-9, 0, 9, -Math.PI * 0.5, Math.PI * 0.5); c.lineWidth = 2.5; c.strokeStyle = '#8a4a1e'; c.stroke();
+      c.beginPath(); c.arc(9, 0, 9, Math.PI * 0.5, Math.PI * 1.5); c.stroke();
     } else {
       circ(c, 0, 0, 10, '#5aa7e8', 3);
       c.globalAlpha *= 0.4; circ(c, -3, -3, 3.5, '#fff', 0); c.globalAlpha /= 0.4;
@@ -684,8 +813,8 @@ const ART = (() => {
     c.save(); c.translate(120, 282); c.scale(1.5, 1.5); plant(c, 'sunflower', t, {}); c.restore();
     c.save(); c.translate(275, 286); c.scale(1.5, 1.5); plant(c, 'chomper', t, { act: (Math.sin(t * 3) + 1) / 2 * 0.7 }); c.restore();
     c.save(); c.translate(425, 286); c.scale(1.5, 1.5); plant(c, 'melon', t + 2, { act: (Math.sin(t * 4) + 1) / 2 }); c.restore();
-    c.save(); c.translate(600, 286); c.scale(1.6, 1.6); zombie(c, 'vault', t, { vault: 'ready' }); c.restore();
-    c.save(); c.translate(775, 292); c.scale(1.05, 1.05); zombie(c, 'garg', t + 1, { smash: (Math.sin(t * 2) + 1) / 2 * 0.6 }); c.restore();
+    c.save(); c.translate(600, 286); c.scale(1.6, 1.6); zombie(c, 'pogo', t, { jump: 18 }); c.restore();
+    c.save(); c.translate(775, 292); c.scale(1.05, 1.05); zombie(c, 'dancer', t + 1, { summon: (Math.sin(t * 2) + 1) / 2 }); c.restore();
     c.restore();
   }
   function thumb(cv, lv) {
@@ -709,8 +838,8 @@ const ART = (() => {
     c.save(); c.translate(120, 190); c.scale(0.85, 0.85); plant(c, lv.hero || (lv.night ? 'shroom' : 'berry'), 1, {}); c.restore();
     c.save(); c.translate(200, 196); c.scale(0.8, 0.8); plant(c, 'coconut', 1.4, {}); c.restore();
     const foe = lv.foe || (lv.boss ? 'king' : (lv.night ? 'sheep' : 'basic'));
-    const fs = foe === 'garg' ? 0.55 : foe === 'king' ? 0.75 : 0.9;
-    c.save(); c.translate(305, 198); c.scale(fs, fs); zombie(c, foe, 1, foe === 'vault' ? { vault: 'ready' } : {}); c.restore();
+    const fs = foe === 'garg' ? 0.55 : foe === 'king' ? 0.75 : foe === 'catapult' ? 0.7 : foe === 'yeti' ? 0.7 : foe === 'dancer' ? 0.85 : 0.9;
+    c.save(); c.translate(305, 198); c.scale(fs, fs); zombie(c, foe, 1, foe === 'vault' ? { vault: 'ready' } : foe === 'pogo' ? { jump: 14 } : {}); c.restore();
     c.restore();
   }
   function zap(c, pts, k) {

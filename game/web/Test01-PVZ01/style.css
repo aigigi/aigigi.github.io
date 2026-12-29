@@ -316,6 +316,12 @@ canvas{display:block}
 .seed-tray.dense .seed-packet canvas{width:2.5em;height:2.5em;margin-top:.1em}
 .seed-tray.dense .seed-packet .cost{font-size:.8em}
 .seed-tray.dense .seed-packet.locked::after{font-size:1.2em}
+.seed-tray.mega{gap:.22em}
+.seed-tray.mega .seed-packet{width:2.9em;height:4.4em}
+.seed-tray.mega .seed-packet canvas{width:2.2em;height:2.2em;margin-top:.08em}
+.seed-tray.mega .seed-packet .cost{font-size:.78em}
+.seed-tray.mega .seed-packet.locked::after{font-size:1.1em}
+#stage.mega-tray .wave-bar{width:17em}
 .shovel-btn{
   width:4.4em;height:4.4em;border-radius:.9em;background:var(--paper);
   border:.2em solid var(--ink);box-shadow:0 .25em 0 #00000030;
