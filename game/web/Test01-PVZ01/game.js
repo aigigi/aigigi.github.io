@@ -24,7 +24,7 @@ const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SV))
 const PLANTS = {
   sunflower: { name: '向阳花', cost: 50, cd: 5, hp: 120, desc: '每 22 秒产出一枚阳光' },
   berry:     { name: '蓝莓枪手', cost: 100, cd: 5, hp: 120, dmg: 20, rate: 1.4, desc: '发射蓝莓子弹攻击本车道' },
-  coconut:   { name: '椰子胖胖', cost: 50, cd: 14, hp: 420, desc: '高生命坚果墙，挡住僵尸' },
+  coconut:   { name: '椰子胖胖', cost: 50, cd: 14, hp: 2100, desc: '高生命坚果墙，挡住僵尸' },
   banana:    { name: '香蕉拳手', cost: 150, cd: 6, hp: 150, dmg: 45, rate: 0.9, desc: '近战重拳，痛揍贴近的僵尸' },
   ice:       { name: '冰瓜薄荷', cost: 175, cd: 6, hp: 120, dmg: 20, rate: 1.8, desc: '冰弹减速僵尸 3 秒' },
   chili:     { name: '辣椒Boom', cost: 125, cd: 22, hp: 1, desc: '种下后爆炸，清空 3×3 区域' },
@@ -790,13 +790,13 @@ function update(dt) {
         z.jumpH = 0; addParts(z.x, plantY(z.row), 6, '#c9f0ff', 100);
       }
     } else {
-      const speed = z.type === 'vault' ? (z.vault === 'done' ? 18 : 34)
+      const speed = (z.type === 'vault' ? (z.vault === 'done' ? 18 : 34)
         : z.type === 'news' ? (z.rage ? 46 : 16)
         : z.type === 'cone' ? (z.coneOff ? 27 : 22)
         : z.type === 'pogo' ? (z.pogo === 'on' ? 30 : 20)
         : z.type === 'pot' ? (z.potOff ? 24 : 20)
         : z.type === 'yeti' ? (z.flee ? -52 : 26)
-        : d.speed;
+        : d.speed) / 3;
       const slowMul = z.slow > 0 ? 0.45 : 1;
       if (z.type === 'garg') {
         const tp = Array.from(B.plants.values()).find(p => p.r === z.row && plantX(p.c) > z.x - 78 && plantX(p.c) < z.x + 6);
@@ -837,7 +837,7 @@ function update(dt) {
         const target = Array.from(B.plants.values()).find(p => p.r === z.row && plantX(p.c) > z.x - 62 && plantX(p.c) < z.x - 4);
         if (target) {
           z.eat = true;
-          target.hp -= d.dps * dt;
+          target.hp -= d.dps * 0.5 * dt;
           target.hurt = 0.2;
           if (Math.random() < dt * 2) AU.sfx('chomp');
           if (target.hp <= 0) {
