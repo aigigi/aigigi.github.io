@@ -328,9 +328,9 @@ function startBattle(opt) {
     t: 0, elapsed: 0, speed: 1, paused: false, over: false,
     sun: opt.mode === 'zen' ? 999 : (lv ? lv.start : 200) + SV.upg.sun * 50,
     sunVal: 25 + SV.upg.val * 5,
-    plants: new Map(), zombies: [], shots: [], suns: [], parts: [], texts: [], zaps: [],
+    plants: new Map(), zombies: [], shots: [], suns: [], parts: [], texts: [], zaps: [], leaves: [],
     mowers: [0, 1, 2, 3, 4].map(r => ({ row: r, x: LAWN.left - 62, state: 'idle' })),
-    queue: [], qi: 0, waveIdx: 0, skyTimer: 5, hover: null,
+    queue: [], qi: 0, waveIdx: 0, skyTimer: 5 / 3, leafTimer: 0.6, hover: null,
     sel: null, shovel: false, shake: 0,
     coins: 0, kills: 0, lost: 0, mowerUsed: 0,
     endlessWave: 0, endlessNext: 6, endlessTotal: 0, endlessKilled: 0,
@@ -341,9 +341,11 @@ function startBattle(opt) {
     lv.waves.forEach(w => w.list.forEach(([type, n, gap]) => {
       for (let i = 0; i < n; i++) B.queue.push({ time: w.at + i * gap, type });
     }));
+    // 开局 10 秒缓冲：先攒阳光种植，僵尸延迟入场
+    B.queue.forEach(q => { q.time += 10; });
     B.queue.sort((a, b) => a.time - b.time);
-    B.duration = lv.waves[lv.waves.length - 1].at + 14;
-    $('#wave-flags').innerHTML = lv.waves.map(w => '<i style="left:' + (w.at / B.duration * 100) + '%"></i>').join('');
+    B.duration = lv.waves[lv.waves.length - 1].at + 24;
+    $('#wave-flags').innerHTML = lv.waves.map(w => '<i style="left:' + ((w.at + 10) / B.duration * 100) + '%"></i>').join('');
     $('#battle-tag').textContent = (opt.li + 1) + ' ' + lv.name + (lv.night ? ' · 夜' : '');
   } else if (opt.mode === 'endless') {
     $('#wave-flags').innerHTML = '';
@@ -513,12 +515,12 @@ function update(dt) {
   // 天空阳光
   if (B.mode !== 'zen' && !(B.lv && B.lv.night)) {
     B.skyTimer -= dt;
-    if (B.skyTimer <= 0) { B.skyTimer = 8; spawnSun(rnd(LAWN.left + 40, LAWN.left + 860), -30, false); }
+    if (B.skyTimer <= 0) { B.skyTimer = 8 / 3; spawnSun(rnd(LAWN.left + 40, LAWN.left + 860), -30, false); }
   }
   // 波次
   if (B.mode === 'level') {
     const w = B.lv.waves[B.waveIdx];
-    if (w && B.elapsed >= w.at) {
+    if (w && B.elapsed >= w.at + 10) {
       banner(B.waveIdx === B.lv.waves.length - 1 ? '最后一波！' : '僵尸来袭！');
       AU.sfx('mower');
       B.waveIdx++;
@@ -526,7 +528,7 @@ function update(dt) {
     $('#wave-fill').style.width = clamp(B.elapsed / B.duration * 100, 0, 100) + '%';
     const head = $('.wave-head'); if (head) head.style.left = clamp(B.elapsed / B.duration * 100, 0, 100) + '%';
   } else if (B.mode === 'endless') {
-    if (B.endlessWave === 0 || (B.qi >= B.queue.length && B.zombies.length === 0 && B.elapsed >= B.endlessNext)) {
+    if (B.endlessWave === 0 ? B.elapsed >= 10 : (B.qi >= B.queue.length && B.zombies.length === 0 && B.elapsed >= B.endlessNext)) {
       B.endlessWave++;
       B.endlessNext = B.elapsed + 22;
       endlessWave(B.endlessWave);
@@ -868,6 +870,17 @@ function update(dt) {
     p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 500 * dt;
     if (p.t >= p.life) B.parts.splice(i, 1);
   }
+  B.leafTimer -= dt;
+  if (B.leafTimer <= 0) {
+    B.leafTimer = rnd(0.9, 2.4);
+    const tr = [[W - 78, LAWN.top + 74, 1], [W - 20, LAWN.top + 232, 0.82]][ri(0, 1)];
+    B.leaves.push({ x: tr[0] + rnd(-44, 44) * tr[2], y: tr[1] + rnd(-24, 30) * tr[2], vx: rnd(-16, 4), vy: rnd(26, 44), rot: rnd(0, 6), vr: rnd(-2, 2), t: 0, life: rnd(3.5, 5), s: tr[2] });
+  }
+  for (let i = B.leaves.length - 1; i >= 0; i--) {
+    const l = B.leaves[i]; l.t += dt;
+    l.x += (l.vx + Math.sin(l.t * 3 + l.rot) * 18) * dt; l.y += l.vy * dt; l.rot += l.vr * dt;
+    if (l.t >= l.life || l.y > H + 20) B.leaves.splice(i, 1);
+  }
   for (let i = B.texts.length - 1; i >= 0; i--) {
     const t = B.texts[i]; t.t += dt; t.y -= 40 * dt;
     if (t.t > 1) B.texts.splice(i, 1);
@@ -952,6 +965,11 @@ function render() {
   if (B.shake > 0) cx.translate(rnd(-B.shake, B.shake) * 0.5, rnd(-B.shake, B.shake) * 0.5);
   const night = B.lv ? B.lv.night : false;
   ART.background(cx, W, H, night, B.t, LAWN);
+  B.leaves.forEach(l => {
+    cx.globalAlpha = clamp(1.2 - l.t / l.life, 0, 1);
+    ART.leaf(cx, l.x, l.y, 7 * l.s, l.rot, night ? '#6f8f7a' : '#8bc34a');
+    cx.globalAlpha = 1;
+  });
   // 悬停格
   if (B.hover && (B.sel || B.shovel)) {
     const { r, c } = B.hover;

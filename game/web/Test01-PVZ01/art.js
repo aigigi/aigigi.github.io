@@ -739,6 +739,20 @@ const ART = (() => {
     line(c, [[60, lawn.top + 65], [140, lawn.top + 65]], 3.5);
     if (night) { c.globalAlpha = 0.35; circ(c, 100, lawn.top + 65, 46, '#ffd23e', 0); c.globalAlpha = 1; }
     c.restore();
+    // 右侧大树（开局晃枝）
+    const sway = Math.sin(t * 2.4) * (t < 10 ? 0.05 : 0.018);
+    for (const [tx, ty, ts] of [[W - 78, lawn.top + 96, 1], [W - 20, lawn.top + 250, 0.82]]) {
+      c.save(); c.translate(tx, ty); c.scale(ts, ts);
+      const tc = night ? '#4a3f6e' : '#8a5a2b';
+      rr(c, -10, 40, 20, 120, 8); c.fillStyle = tc; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
+      c.save(); c.translate(0, 40); c.rotate(sway);
+      line(c, [[0, 0], [-34, -26]], 7, tc);
+      line(c, [[0, -6], [30, -34]], 7, tc);
+      const gc = night ? '#3f5a4a' : '#5da53f';
+      circ(c, -38, -34, 30, gc, 4); circ(c, 34, -42, 28, gc, 4); circ(c, 0, -62, 40, gc, 4);
+      c.globalAlpha = 0.5; circ(c, -12, -70, 5, night ? '#6f8f7a' : '#8bc34a', 0); circ(c, 20, -50, 4, night ? '#6f8f7a' : '#8bc34a', 0); c.globalAlpha = 1;
+      c.restore(); c.restore();
+    }
     // 右侧灌木
     for (let i = 0; i < 4; i++) {
       const y = lawn.top + 40 + i * 130;
