@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>地铁抢座大作战 · Subway Seat Rush</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css?v=1.0">
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ 加载页 ============ -->
+  <section id="screen-loading" class="screen">
+    <div class="load-tunnel">
+      <div class="t-light l1"></div><div class="t-light l2"></div><div class="t-light l3"></div>
+      <canvas id="load-cast" width="900" height="300"></canvas>
+      <h1 class="game-logo">地铁抢座大作战</h1>
+      <p class="game-sub">SUBWAY SEAT RUSH · 扫描预测 · 疯狂抢座</p>
+      <div class="load-bar"><div id="load-fill"></div><div class="load-train">🚇</div></div>
+      <p id="load-tip">正在加载…</p>
+    </div>
+    <p class="health-note">健康游戏忠告：抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。</p>
+  </section>
+
+  <!-- ============ 主菜单 ============ -->
+  <section id="screen-menu" class="screen hidden">
+    <div class="menu-bg">
+      <div class="m-stripe"></div>
+      <div class="m-light c1"></div><div class="m-light c2"></div><div class="m-light c3"></div>
+      <div class="m-rail"></div>
+      <canvas id="menu-mascot" width="300" height="300"></canvas>
+    </div>
+    <div class="topbar">
+      <div class="coin-pill"><svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="9" fill="#ffd23e" stroke="#33323e" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="#e8a020" stroke-width="2"/></svg><span id="menu-coins">0</span></div>
+      <button class="round-btn mute-btn" data-mute title="声音开关"></button>
+    </div>
+    <h1 class="menu-logo">地铁抢座大作战</h1>
+    <div class="sign-stack">
+      <div class="rope r-left"></div><div class="rope r-right"></div>
+      <button class="sign s-coral" id="btn-adventure"><span class="sign-title">闯关模式</span><span class="sign-sub" id="adventure-sub">1号线 · 普通通勤线</span></button>
+      <button class="sign s-teal" id="btn-endless"><span class="sign-title">无尽高峰</span><span class="sign-sub" id="endless-sub">最佳 0 站</span></button>
+      <button class="sign s-cream" id="btn-howto"><span class="sign-title">快速上手</span><span class="sign-sub">扫描 · 预测 · 抢座对抗</span></button>
+    </div>
+    <div class="menu-bottom">
+      <button class="cat-btn" id="btn-shop"><canvas width="72" height="72" data-icon="shop"></canvas><span>升级商店</span></button>
+      <button class="cat-btn" id="btn-ach"><canvas width="72" height="72" data-icon="trophy"></canvas><span>成就</span></button>
+      <button class="cat-btn" id="btn-help"><canvas width="72" height="72" data-icon="help"></canvas><span>帮助</span></button>
+    </div>
+  </section>
+
+  <!-- ============ 线路选择 ============ -->
+  <section id="screen-levels" class="screen hidden">
+    <div class="menu-bg soft">
+      <div class="m-stripe"></div>
+      <div class="m-light c1"></div><div class="m-light c2"></div>
+      <div class="m-rail"></div>
+    </div>
+    <div class="topbar">
+      <button class="round-btn back-btn" data-back="menu"><svg viewBox="0 0 24 24"><path d="M15 5 L8 12 L15 19" fill="none" stroke="#33323e" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="coin-pill"><svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="9" fill="#ffd23e" stroke="#33323e" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="#e8a020" stroke-width="2"/></svg><span id="levels-coins">0</span></div>
+      <button class="round-btn mute-btn" data-mute></button>
+    </div>
+    <h2 class="page-title">选择线路</h2>
+    <div class="level-row" id="level-row"></div>
+    <div class="level-deco">
+      <canvas id="levels-deco-canvas" width="560" height="180"></canvas>
+    </div>
+  </section>
+
+  <!-- ============ 商店 ============ -->
+  <section id="screen-shop" class="screen hidden">
+    <div class="menu-bg soft"><div class="m-stripe"></div><div class="m-light c1"></div><div class="m-rail"></div></div>
+    <div class="topbar">
+      <button class="round-btn back-btn" data-back="menu"><svg viewBox="0 0 24 24"><path d="M15 5 L8 12 L15 19" fill="none" stroke="#33323e" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="coin-pill"><svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="9" fill="#ffd23e" stroke="#33323e" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="#e8a020" stroke-width="2"/></svg><span id="shop-coins">0</span></div>
+      <button class="round-btn mute-btn" data-mute></button>
+    </div>
+    <h2 class="page-title">通勤装备店</h2>
+    <div class="shop-grid" id="shop-grid"></div>
+  </section>
+
+  <!-- ============ 成就 ============ -->
+  <section id="screen-ach" class="screen hidden">
+    <div class="menu-bg soft"><div class="m-stripe"></div><div class="m-light c2"></div><div class="m-rail"></div></div>
+    <div class="topbar">
+      <button class="round-btn back-btn" data-back="menu"><svg viewBox="0 0 24 24"><path d="M15 5 L8 12 L15 19" fill="none" stroke="#33323e" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="coin-pill"><svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="9" fill="#ffd23e" stroke="#33323e" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="#e8a020" stroke-width="2"/></svg><span id="ach-coins">0</span></div>
+      <button class="round-btn mute-btn" data-mute></button>
+    </div>
+    <h2 class="page-title">成就墙</h2>
+    <div class="ach-list" id="ach-list"></div>
+  </section>
+
+  <!-- ============ 战斗 ============ -->
+  <section id="screen-battle" class="screen hidden">
+    <div id="stage">
+      <canvas id="game-canvas" width="1280" height="720"></canvas>
+      <div id="hud">
+        <div class="hud-left">
+          <div class="score-pill"><svg viewBox="0 0 24 24" class="ic"><path d="M12 3 l2.6 5.6 6 .7 -4.5 4.1 1.2 5.9 -5.3 -3 -5.3 3 1.2 -5.9 -4.5 -4.1 6 -.7 z" fill="#ffd23e" stroke="#33323e" stroke-width="1.8"/></svg><span id="score-num">0</span></div>
+          <button class="scan-btn" id="btn-scan" title="扫描 (S)">
+            <canvas width="44" height="44" data-icon="radar"></canvas>
+            <span class="scan-label">扫描 <b>S</b></span>
+            <span class="energy-pips" id="energy-pips"></span>
+          </button>
+          <button class="candy-btn teal open-btn hidden" id="btn-open">提前开门！</button>
+        </div>
+        <div class="hud-mid">
+          <div class="level-tag" id="battle-tag">1号线 · 普通通勤线</div>
+          <div class="station-bar">
+            <div id="station-fill"></div>
+            <div class="station-flags" id="station-flags"></div>
+            <svg class="station-head" viewBox="0 0 30 22"><rect x="2" y="3" width="26" height="14" rx="5" fill="#4dd9c0" stroke="#33323e" stroke-width="2.5"/><rect x="6" y="6" width="8" height="6" rx="2" fill="#fffdf4"/><rect x="17" y="6" width="8" height="6" rx="2" fill="#fffdf4"/><circle cx="9" cy="18" r="2.6" fill="#33323e"/><circle cx="21" cy="18" r="2.6" fill="#33323e"/></svg>
+          </div>
+          <div class="led-hud" id="led-hud"></div>
+        </div>
+        <div class="hud-right">
+          <div class="seat-pill"><canvas width="34" height="34" data-icon="seat"></canvas><span id="seat-num">0/3</span></div>
+          <div class="hearts" id="hearts"></div>
+          <button class="round-btn small" id="btn-speed" title="速度">1×</button>
+          <button class="round-btn small" id="btn-pause" title="暂停 (空格)"><svg viewBox="0 0 24 24"><path d="M9 5 v14 M15 5 v14" stroke="#33323e" stroke-width="3.5" stroke-linecap="round"/></svg></button>
+          <button class="round-btn small mute-btn" data-mute></button>
+        </div>
+      </div>
+      <div id="phase-hint"></div>
+      <button id="tap-btn" class="hidden" aria-label="抢座点击">
+        <span id="tap-sweet"></span>
+        <span id="tap-ring"></span>
+        <span class="tap-word">抢！</span>
+      </button>
+      <div id="banner" class="hidden"></div>
+      <div id="overlay-pause" class="overlay hidden">
+        <div class="panel">
+          <h2>休息一下</h2>
+          <button class="candy-btn coral" id="btn-resume">继续游戏</button>
+          <button class="candy-btn teal" id="btn-restart-pause">重新开始</button>
+          <button class="candy-btn cream" id="btn-quit-pause">退出车厢</button>
+        </div>
+      </div>
+      <div id="overlay-result" class="overlay hidden">
+        <div class="panel result-panel">
+          <h2 id="result-title">到站胜利！</h2>
+          <div class="stars" id="result-stars"><span>★</span><span>★</span><span>★</span></div>
+          <div class="result-lines" id="result-lines"></div>
+          <div class="result-coins"><svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="9" fill="#ffd23e" stroke="#33323e" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="#e8a020" stroke-width="2"/></svg><span id="result-coins">+0</span></div>
+          <div class="result-btns">
+            <button class="candy-btn cream" id="btn-result-map">返回</button>
+            <button class="candy-btn teal" id="btn-result-retry">再玩一次</button>
+            <button class="candy-btn coral" id="btn-result-next">下一线路</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="rotate-hint" class="hidden"><div class="panel"><h2>横屏体验更佳</h2><p>把设备转过来，车厢更宽敞，抢座更带劲！</p><button class="candy-btn teal" id="btn-rotate-ok">继续竖屏玩</button></div></div>
+  </section>
+
+  <!-- ============ 帮助 ============ -->
+  <div id="modal-help" class="overlay hidden">
+    <div class="panel help-panel">
+      <h2>怎么玩</h2>
+      <ul class="help-list">
+        <li><b>核心循环</b>：列车进站 → 扫描情报 → 标记预测 → 开门冲刺 → 抢座对抗 → 结算出发。每站都要重新抢座！</li>
+        <li><b>扫描（S）</b>：消耗 1 格能量，给每个座位打上情报光环。<span class="hg">绿色</span> = 空座或乘客即将下车；<span class="hr">红色</span> = 乘客不下车；<span class="hy">黄色</span> = 情报模糊；<span class="hgold">金色</span> = 黄金座位。情报不一定准，升级扫描仪更可靠！</li>
+        <li><b>预测目标</b>：扫描阶段点击有人的座位标记预测。那位乘客真的下车了 +100 分，没下车 −30 分。观察小动作：东张西望、坐立不安的乘客多半要下车。</li>
+        <li><b>开门冲刺</b>：车门一开，点击空座位（或按 1-8）冲过去。先到先坐！「提前开门」按钮可以跳过剩余扫描时间。</li>
+        <li><b>抢座对抗</b>：和别人盯上同一个座位就会进入对抗——疯狂点「抢！」按钮（或空格 / 点画面）。外圈金环收缩到与内圈重合时点击 = <b>完美 ×2</b>！进度先满或倒计时结束领先者获胜。</li>
+        <li><b>对手实力</b>：普通乘客 20 · 学生党 25 · 买菜奶奶 30 · 上班族 40 · 健身达人 80 · 老练通勤者 90 · 大力士 150 · 抢座大师 200。力量越强，对抗进度涨得越快。</li>
+        <li><b>座位价值</b>：普通座 18 金币 · 靠窗座 24 · 爱心座 26 · <span class="hgold">黄金座 60</span>（+300 分）。奶奶们特别爱抢爱心座，大师只盯黄金座。</li>
+        <li><b>星星</b>：达到目标座位数通关 1 星；预测成功 ≥2 次 +1 星；对抗零失败 +1 星。</li>
+        <li><b>无尽高峰</b>：3 颗心，每错过一站扣 1 心，难度逐站攀升，看你能撑几站！</li>
+        <li><b>升级</b>：金币可在商店升级力量、反应、扫描精度、电池、跑鞋和幸运徽章，让抢座越来越猛。</li>
+        <li><b>快捷键</b>：S 扫描，1-8 选座，空格 抢座点击 / 暂停，Esc 关闭弹窗。</li>
+      </ul>
+      <button class="candy-btn coral" id="btn-help-close">明白啦</button>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden"></div>
+</div>
+<script src="art.js?v=1.0"></script>
+<script src="game.js?v=1.0"></script>
+</body>
+</html>
