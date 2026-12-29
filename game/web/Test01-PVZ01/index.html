@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>果灵守卫 · Fruity Guardians</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <!-- ============ 加载页 ============ -->
+  <section id="screen-loading" class="screen">
+    <div class="load-sky">
+      <div class="load-cloud c1"></div>
+      <div class="load-cloud c2"></div>
+      <div class="load-cloud c3"></div>
+      <canvas id="load-cast" width="900" height="300"></canvas>
+      <h1 class="game-logo">果灵守卫</h1>
+      <p class="game-sub">FRUITY GUARDIANS · 可爱车道塔防</p>
+      <div class="load-bar"><div id="load-fill"></div><div class="load-flower"></div></div>
+      <p id="load-tip">正在加载…</p>
+    </div>
+    <p class="health-note">健康游戏忠告：抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。</p>
+  </section>
+
+  <!-- ============ 主菜单 ============ -->
+  <section id="screen-menu" class="screen hidden">
+    <div class="menu-bg">
+      <div class="m-cloud c1"></div><div class="m-cloud c2"></div><div class="m-cloud c3"></div>
+      <div class="m-hill h1"></div><div class="m-hill h2"></div>
+      <div class="m-bush b1"></div><div class="m-bush b2"></div><div class="m-bush b3"></div>
+      <canvas id="menu-mascot" width="260" height="260"></canvas>
+    </div>
+    <div class="topbar">
+      <div class="coin-pill"><svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="9" fill="#ffd23e" stroke="#33323e" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="#e8a020" stroke-width="2"/></svg><span id="menu-coins">0</span></div>
+      <button class="round-btn mute-btn" data-mute title="声音开关"></button>
+    </div>
+    <h1 class="menu-logo">果灵守卫</h1>
+    <div class="sign-stack">
+      <div class="rope r-left"></div><div class="rope r-right"></div>
+      <button class="sign s-coral" id="btn-adventure"><span class="sign-title">冒险模式</span><span class="sign-sub" id="adventure-sub">黑夜 关卡1</span></button>
+      <button class="sign s-teal" id="btn-endless"><span class="sign-title">无尽挑战</span><span class="sign-sub" id="endless-sub">最佳 0 波</span></button>
+      <button class="sign s-cream" id="btn-garden"><span class="sign-title">休闲花园</span><span class="sign-sub">自由种植 · 放松一下</span></button>
+    </div>
+    <div class="menu-bottom">
+      <button class="cat-btn" id="btn-shop"><canvas width="72" height="72" data-icon="shop"></canvas><span>商店</span></button>
+      <button class="cat-btn" id="btn-ach"><canvas width="72" height="72" data-icon="trophy"></canvas><span>成就</span></button>
+      <button class="cat-btn" id="btn-help"><canvas width="72" height="72" data-icon="help"></canvas><span>帮助</span></button>
+    </div>
+    <div class="watering-can" id="btn-garden2" title="休闲花园">
+      <svg viewBox="0 0 120 120"><path d="M38 46 h44 a8 8 0 0 1 8 8 v40 a10 10 0 0 1 -10 10 h-40 a10 10 0 0 1 -10 -10 v-40 a8 8 0 0 1 8 -8 z" fill="#cfe8c9" stroke="#33323e" stroke-width="4"/><path d="M30 60 L10 44 l6 -8 20 14" fill="#cfe8c9" stroke="#33323e" stroke-width="4"/><path d="M82 50 q22 -6 24 14 q1 14 -16 16" fill="none" stroke="#33323e" stroke-width="4"/><ellipse cx="60" cy="46" rx="22" ry="7" fill="#a8d4a0" stroke="#33323e" stroke-width="4"/><circle cx="60" cy="36" r="7" fill="#ff9eb5" stroke="#33323e" stroke-width="3"/></svg>
+      <span>休闲<br>花园</span>
+    </div>
+  </section>
+
+  <!-- ============ 关卡选择 ============ -->
+  <section id="screen-levels" class="screen hidden">
+    <div class="menu-bg soft">
+      <div class="m-cloud c1"></div><div class="m-cloud c2"></div>
+      <div class="m-hill h1"></div><div class="m-hill h2"></div>
+    </div>
+    <div class="topbar">
+      <button class="round-btn back-btn" data-back="menu"><svg viewBox="0 0 24 24"><path d="M15 5 L8 12 L15 19" fill="none" stroke="#33323e" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="coin-pill"><svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="9" fill="#ffd23e" stroke="#33323e" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="#e8a020" stroke-width="2"/></svg><span id="levels-coins">0</span></div>
+      <button class="round-btn mute-btn" data-mute></button>
+    </div>
+    <h2 class="page-title">选择关卡</h2>
+    <div class="level-row" id="level-row"></div>
+    <div class="level-deco">
+      <canvas id="levels-deco-canvas" width="560" height="180"></canvas>
+    </div>
+  </section>
+
+  <!-- ============ 商店 ============ -->
+  <section id="screen-shop" class="screen hidden">
+    <div class="menu-bg soft"><div class="m-cloud c1"></div><div class="m-hill h1"></div><div class="m-hill h2"></div></div>
+    <div class="topbar">
+      <button class="round-btn back-btn" data-back="menu"><svg viewBox="0 0 24 24"><path d="M15 5 L8 12 L15 19" fill="none" stroke="#33323e" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="coin-pill"><svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="9" fill="#ffd23e" stroke="#33323e" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="#e8a020" stroke-width="2"/></svg><span id="shop-coins">0</span></div>
+      <button class="round-btn mute-btn" data-mute></button>
+    </div>
+    <h2 class="page-title">果灵商店</h2>
+    <div class="shop-grid" id="shop-grid"></div>
+  </section>
+
+  <!-- ============ 成就 ============ -->
+  <section id="screen-ach" class="screen hidden">
+    <div class="menu-bg soft"><div class="m-cloud c2"></div><div class="m-hill h1"></div><div class="m-hill h2"></div></div>
+    <div class="topbar">
+      <button class="round-btn back-btn" data-back="menu"><svg viewBox="0 0 24 24"><path d="M15 5 L8 12 L15 19" fill="none" stroke="#33323e" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <div class="coin-pill"><svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="9" fill="#ffd23e" stroke="#33323e" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="#e8a020" stroke-width="2"/></svg><span id="ach-coins">0</span></div>
+      <button class="round-btn mute-btn" data-mute></button>
+    </div>
+    <h2 class="page-title">成就墙</h2>
+    <div class="ach-list" id="ach-list"></div>
+  </section>
+
+  <!-- ============ 战斗 ============ -->
+  <section id="screen-battle" class="screen hidden">
+    <div id="stage">
+      <canvas id="game-canvas" width="1280" height="720"></canvas>
+      <div id="hud">
+        <div class="hud-left">
+          <div class="sun-counter"><canvas id="sun-icon" width="56" height="56"></canvas><span id="sun-count">100</span></div>
+          <div class="seed-tray" id="seed-tray"></div>
+          <button class="shovel-btn" id="btn-shovel" title="铲子 (S)"><svg viewBox="0 0 40 40"><path d="M20 4 v14" stroke="#8a5a2b" stroke-width="5" stroke-linecap="round"/><path d="M12 18 h16 v8 q0 10 -8 12 q-8 -2 -8 -12 z" fill="#b8c4cc" stroke="#33323e" stroke-width="3"/><path d="M14 4 h12" stroke="#8a5a2b" stroke-width="5" stroke-linecap="round"/></svg></button>
+        </div>
+        <div class="hud-mid">
+          <div class="level-tag" id="battle-tag">1-1 阳光草坪</div>
+          <div class="wave-bar"><div id="wave-fill"></div><div class="wave-flags" id="wave-flags"></div><svg class="wave-head" viewBox="0 0 24 24"><path d="M6 22 V4" stroke="#33323e" stroke-width="3"/><path d="M6 4 h13 l-3 4 3 4 H6" fill="#ff5a4e" stroke="#33323e" stroke-width="2"/></svg></div>
+        </div>
+        <div class="hud-right">
+          <button class="round-btn small" id="btn-speed" title="速度">1×</button>
+          <button class="round-btn small" id="btn-pause" title="暂停 (空格)"><svg viewBox="0 0 24 24"><path d="M9 5 v14 M15 5 v14" stroke="#33323e" stroke-width="3.5" stroke-linecap="round"/></svg></button>
+          <button class="round-btn small mute-btn" data-mute></button>
+        </div>
+      </div>
+      <div id="banner" class="hidden"></div>
+      <div id="overlay-pause" class="overlay hidden">
+        <div class="panel">
+          <h2>休息一下</h2>
+          <button class="candy-btn coral" id="btn-resume">继续游戏</button>
+          <button class="candy-btn teal" id="btn-restart-pause">重新开始</button>
+          <button class="candy-btn cream" id="btn-quit-pause">退出关卡</button>
+        </div>
+      </div>
+      <div id="overlay-result" class="overlay hidden">
+        <div class="panel result-panel">
+          <h2 id="result-title">胜利！</h2>
+          <div class="stars" id="result-stars"><span>★</span><span>★</span><span>★</span></div>
+          <div class="result-lines" id="result-lines"></div>
+          <div class="result-coins"><svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="9" fill="#ffd23e" stroke="#33323e" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="#e8a020" stroke-width="2"/></svg><span id="result-coins">+0</span></div>
+          <div class="result-btns">
+            <button class="candy-btn cream" id="btn-result-map">关卡地图</button>
+            <button class="candy-btn teal" id="btn-result-retry">再玩一次</button>
+            <button class="candy-btn coral" id="btn-result-next">下一关</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="rotate-hint" class="hidden"><div class="panel"><h2>横屏体验更佳</h2><p>把设备转过来，车厢…啊不，草坪更宽敞！</p><button class="candy-btn teal" id="btn-rotate-ok">继续竖屏玩</button></div></div>
+  </section>
+
+  <!-- ============ 帮助 ============ -->
+  <div id="modal-help" class="overlay hidden">
+    <div class="panel help-panel">
+      <h2>怎么玩</h2>
+      <ul class="help-list">
+        <li><b>收集阳光</b>：点击天上掉落的阳光和向日葵产出的阳光，攒够能量才能种植。</li>
+        <li><b>种植果灵</b>：点选左上角的种子卡片，再点草坪格子种下；卡片冷却完才能再种。</li>
+        <li><b>守住车道</b>：僵尸从右边走来，射手自动攻击同车道目标；椰子墙挡住它们。</li>
+        <li><b>夜晚关卡</b>：天上不掉阳光，全靠向日葵；小喷菇夜晚免费而且射得更快。</li>
+        <li><b>大嘴花</b>：一口吞掉普通僵尸，然后消化 12 秒；对巨人和大王只能啃咬。</li>
+        <li><b>闪电芦苇</b>：链式闪电最多劈 3 个僵尸，还能跨车道跳跃。</li>
+        <li><b>西瓜投手</b>：抛物线砸西瓜，落点溅射伤害，盾牌挡不住它。</li>
+        <li><b>新僵尸</b>：撑杆僵尸跳过第一株植物；报纸僵尸报纸破后狂暴加速；路障僵尸半血掉帽；盾牌僵尸挡住正面子弹；巨人僵尸用锤子砸扁植物，半血还会扔出小鬼。</li>
+        <li><b>铲子</b>：点铲子再点植物可以移除它（快捷键 S）。</li>
+        <li><b>小拖车</b>：每条车道最后一道防线，僵尸碰线时冲出去清场，一局一次。</li>
+        <li><b>星星</b>：通关 1 星；没有植物被吃掉 +1 星；没用拖车 +1 星。</li>
+        <li><b>快捷键</b>：1-9、0 选卡片，S 铲子，空格暂停，Esc 关闭弹窗。</li>
+      </ul>
+      <button class="candy-btn coral" id="btn-help-close">明白啦</button>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden"></div>
+</div>
+<script src="art.js"></script>
+<script src="game.js"></script>
+</body>
+</html>

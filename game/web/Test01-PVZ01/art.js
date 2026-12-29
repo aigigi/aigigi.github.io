@@ -1,0 +1,773 @@
+/* ============ 果灵守卫 · 程序化可爱卡通美术 ============ */
+'use strict';
+const ART = (() => {
+  const INK = '#33323e';
+  const P = {
+    sunflower: { petal: '#ffd23e', center: '#fff3c9', stem: '#6cbf4a' },
+    berry:     { body: '#5aa7e8', dark: '#3d7fc0', leaf: '#6cbf4a' },
+    coconut:   { body: '#a9744f', dark: '#8a5a3b', light: '#c99a6b' },
+    banana:    { body: '#ffd94a', dark: '#e8b020', band: '#ff5a4e', glove: '#ff8a5c' },
+    ice:       { body: '#7fe3d2', dark: '#3dbfa8', stripe: '#2bb39c' },
+    chili:     { body: '#ff5a4e', dark: '#d63a30', stem: '#6cbf4a' },
+    shroom:    { cap: '#b98ae8', dark: '#8a5fc0', spot: '#f0e0ff', stem: '#f5ead8' },
+    chomper:   { body: '#6cbf4a', dark: '#4a9a30', mouth: '#7a3b3b', lip: '#ff8a5c' },
+    lightning: { bulb: '#ffd23e', glow: '#fff3c9', stem: '#6cbf4a', spark: '#7fe3d2' },
+    melon:     { body: '#4a9a30', stripe: '#2e7a1e', arm: '#8a5a2b', basket: '#c99a6b' },
+    zbasic:    { head: '#9fb8a4', body: '#4a6fa5', dark: '#3a5a8c' },
+    zrabbit:   { hood: '#fdf6ee', inner: '#ff9eb5' },
+    zsheep:    { wool: '#fdf6ee', horn: '#e8b06b' },
+    zpot:      { pot: '#b8c4cc', dark: '#8fa0ac' },
+    zking:     { robe: '#8a6fc9', dark: '#6a4fa9', crown: '#ffd23e' },
+    zcone:     { cone: '#ff8a5c', dark: '#e0603a', stripe: '#fff3c9' },
+    zvault:    { pole: '#b8c4cc', band: '#ff5a4e' },
+    znews:     { paper: '#fdf6ee', print: '#8a8a96' },
+    zshield:   { shield: '#4dd9c0', dark: '#2bb39c', rim: '#b8c4cc' },
+    zgarg:     { body: '#5a4a6a', dark: '#3e3350', head: '#7a8a7e', hammer: '#8a5a2b' },
+    zimp:      { body: '#ff9eb5', dark: '#e07a95' },
+    blush: '#ff9eb5',
+  };
+
+  function rr(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+  function ell(c, x, y, rx, ry, fill, lw) {
+    c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    if (fill) { c.fillStyle = fill; c.fill(); }
+    if (lw !== 0) { c.lineWidth = lw || 4; c.strokeStyle = INK; c.stroke(); }
+  }
+  function circ(c, x, y, r, fill, lw) { ell(c, x, y, r, r, fill, lw); }
+  function line(c, pts, lw, col) {
+    c.beginPath(); c.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
+    c.lineWidth = lw || 4; c.strokeStyle = col || INK; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke();
+  }
+  // 可爱脸：大眼+高光+腮红+嘴
+  function face(c, x, y, s, o = {}) {
+    const ex = o.ex || 11 * s, ey = o.ey || 0;
+    const er = (o.er || 7) * s;
+    for (const side of [-1, 1]) {
+      const cx = x + side * ex, cy = y + ey;
+      ell(c, cx, cy, er, er * 1.15, '#fff', 3 * s);
+      const pr = er * 0.45;
+      circ(c, cx + (o.look || 0) * s, cy + er * 0.15, pr, INK, 0);
+      circ(c, cx + (o.look || 0) * s - pr * 0.3, cy + er * 0.15 - pr * 0.35, pr * 0.32, '#fff', 0);
+    }
+    if (o.blush !== false) {
+      c.globalAlpha *= 0.75;
+      ell(c, x - ex - 8 * s, y + 9 * s, 5.5 * s, 3.5 * s, P.blush, 0);
+      ell(c, x + ex + 8 * s, y + 9 * s, 5.5 * s, 3.5 * s, P.blush, 0);
+      c.globalAlpha /= 0.75;
+    }
+    c.lineWidth = 3 * s; c.strokeStyle = INK; c.lineCap = 'round';
+    c.beginPath();
+    if (o.mouth === 'open') { c.ellipse(x, y + 12 * s, 6 * s, 7 * s, 0, 0, Math.PI * 2); c.fillStyle = '#7a3b3b'; c.fill(); c.stroke(); }
+    else if (o.mouth === 'sad') { c.arc(x, y + 16 * s, 6 * s, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); }
+    else if (o.mouth === 'angry') { c.moveTo(x - 6 * s, y + 13 * s); c.lineTo(x + 6 * s, y + 11 * s); c.stroke(); }
+    else if (o.mouth === 'o') { circ(c, x, y + 13 * s, 4 * s, '#7a3b3b', 3 * s); }
+    else { c.arc(x, y + 9 * s, 7 * s, Math.PI * 0.15, Math.PI * 0.85); c.stroke(); }
+    if (o.brow) {
+      line(c, [[x - ex - 5 * s, y - 12 * s], [x - ex + 5 * s, y - 8 * s]], 3 * s);
+      line(c, [[x + ex + 5 * s, y - 12 * s], [x + ex - 5 * s, y - 8 * s]], 3 * s);
+    }
+  }
+  function leaf(c, x, y, r, rot, col) {
+    c.save(); c.translate(x, y); c.rotate(rot || 0);
+    c.beginPath(); c.moveTo(0, 0); c.quadraticCurveTo(r, -r * 0.9, r * 2, 0); c.quadraticCurveTo(r, r * 0.5, 0, 0);
+    c.fillStyle = col || P.sunflower.stem; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
+    c.restore();
+  }
+  function stem(c, h) {
+    line(c, [[0, 0], [0, -h * 0.42]], 7, P.sunflower.stem);
+    leaf(c, -2, -h * 0.16, 12, Math.PI * 0.85);
+    leaf(c, 2, -h * 0.12, 12, Math.PI * 0.15);
+  }
+  function star(c, x, y, r, col, rot) {
+    c.save(); c.translate(x, y); c.rotate(rot || 0);
+    c.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const rad = i % 2 ? r * 0.45 : r, a = Math.PI / 5 * i - Math.PI / 2;
+      c[i ? 'lineTo' : 'moveTo'](Math.cos(a) * rad, Math.sin(a) * rad);
+    }
+    c.closePath(); c.fillStyle = col; c.fill(); c.lineWidth = 3; c.strokeStyle = INK; c.stroke();
+    c.restore();
+  }
+
+  /* ---------- 植物 ---------- */
+  function plant(c, type, t, o = {}) {
+    const bob = Math.sin(t * 2.4 + (o.seed || 0)) * 3;
+    const act = o.act || 0; // 0..1 动作强度
+    c.save();
+    c.lineJoin = 'round'; c.lineCap = 'round';
+    if (o.hp !== undefined && o.hp < 0.4 && type !== 'chili') c.globalAlpha *= 0.92;
+    switch (type) {
+      case 'sunflower': {
+        stem(c, 78);
+        c.save(); c.translate(0, -62 + bob); c.rotate(Math.sin(t * 1.6) * 0.06);
+        for (let i = 0; i < 12; i++) {
+          c.save(); c.rotate(Math.PI / 6 * i + t * 0.15);
+          ell(c, 0, -30, 9, 15, P.sunflower.petal, 3.5);
+          c.restore();
+        }
+        circ(c, 0, 0, 24, P.sunflower.center, 4);
+        face(c, 0, -2, 0.82, { ex: 9, er: 5.5 });
+        c.restore();
+        break;
+      }
+      case 'berry': {
+        stem(c, 70);
+        c.save(); c.translate(0, -52 + bob);
+        const rec = act * 6;
+        circ(c, -rec * 0.4, 0, 27, P.berry.body, 4);
+        c.save(); c.globalAlpha *= 0.35; circ(c, -8 - rec * 0.4, -8, 9, '#fff', 0); c.restore();
+        leaf(c, -4, -26, 13, -Math.PI * 0.55);
+        // 炮口
+        c.save(); c.translate(20 - rec, -2);
+        rr(c, 0, -9, 20 + act * 5, 18, 8); c.fillStyle = P.berry.dark; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
+        ell(c, 20 + act * 5, 0, 5, 8, '#2e5f96', 3.5);
+        c.restore();
+        face(c, -4 - rec * 0.4, -4, 0.8, { ex: 8, er: 5, look: 2, brow: act > 0.3 });
+        c.restore();
+        break;
+      }
+      case 'coconut': {
+        c.save(); c.translate(0, bob * 0.5);
+        rr(c, -30, -74, 60, 74, 26); c.fillStyle = P.coconut.body; c.fill(); c.lineWidth = 4.5; c.strokeStyle = INK; c.stroke();
+        c.save(); c.globalAlpha *= 0.3; ell(c, -12, -56, 10, 14, P.coconut.light, 0); c.restore();
+        circ(c, -8, -66, 3.4, P.coconut.dark, 0); circ(c, 6, -68, 3.4, P.coconut.dark, 0); circ(c, -1, -60, 3.4, P.coconut.dark, 0);
+        face(c, 0, -34, 0.95, { ex: 11, er: 6, mouth: o.hp < 0.4 ? 'sad' : 'smile' });
+        if (o.hp < 0.66) line(c, [[-24, -50], [-14, -42], [-20, -32]], 3, P.coconut.dark);
+        if (o.hp < 0.33) line(c, [[22, -58], [12, -46], [20, -36], [12, -24]], 3, P.coconut.dark);
+        c.restore();
+        break;
+      }
+      case 'banana': {
+        c.save(); c.translate(0, bob * 0.6);
+        // 香蕉身体（弯月）
+        c.beginPath();
+        c.moveTo(-16, -6);
+        c.quadraticCurveTo(-34, -46, -12, -76);
+        c.quadraticCurveTo(-2, -84, 4, -74);
+        c.quadraticCurveTo(-12, -44, 6, -10);
+        c.quadraticCurveTo(0, -2, -16, -6);
+        c.closePath();
+        c.fillStyle = P.banana.body; c.fill(); c.lineWidth = 4.5; c.strokeStyle = INK; c.stroke();
+        rr(c, -14, -84, 12, 10, 4); c.fillStyle = P.banana.dark; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
+        // 头带
+        line(c, [[-24, -62], [-2, -66]], 7, P.banana.band);
+        line(c, [[-24, -62], [-34, -54]], 5, P.banana.band);
+        face(c, -12, -48, 0.72, { ex: 7, er: 4.5, look: 2, brow: true, mouth: 'angry' });
+        // 拳套
+        const punch = act * 26;
+        circ(c, 16 + punch, -34, 13, P.banana.glove, 4);
+        circ(c, 8 + punch * 0.4, -18, 11, P.banana.glove, 4);
+        c.restore();
+        break;
+      }
+      case 'ice': {
+        stem(c, 66);
+        c.save(); c.translate(0, -50 + bob);
+        ell(c, 0, 0, 28, 24, P.ice.body, 4);
+        c.save(); c.beginPath(); c.ellipse(0, 0, 26, 22, 0, 0, Math.PI * 2); c.clip();
+        for (let i = -2; i <= 2; i++) line(c, [[i * 12 - 6, -24], [i * 12 + 4, 24]], 5, P.ice.stripe);
+        c.restore();
+        // 冰晶
+        c.save(); c.translate(0, -26); c.rotate(t * 0.8);
+        for (let i = 0; i < 3; i++) { c.rotate(Math.PI / 3); line(c, [[0, -10], [0, 10]], 3, '#bff4ea'); }
+        c.restore();
+        face(c, 0, -2, 0.8, { ex: 9, er: 5, look: 2 });
+        c.restore();
+        break;
+      }
+      case 'chili': {
+        const pulse = 1 + (o.fuse || 0) * 0.18 * Math.sin(t * 22);
+        c.save(); c.scale(pulse, pulse); c.translate(0, bob * 0.4);
+        c.beginPath();
+        c.moveTo(0, -70);
+        c.quadraticCurveTo(30, -62, 26, -30);
+        c.quadraticCurveTo(22, -6, 0, -4);
+        c.quadraticCurveTo(-22, -6, -26, -30);
+        c.quadraticCurveTo(-30, -62, 0, -70);
+        c.closePath();
+        c.fillStyle = P.chili.body; c.fill(); c.lineWidth = 4.5; c.strokeStyle = INK; c.stroke();
+        rr(c, -6, -82, 12, 14, 5); c.fillStyle = P.chili.stem; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
+        face(c, 0, -38, 0.85, { ex: 10, er: 5.5, brow: true, mouth: 'angry' });
+        if (o.fuse) star(c, 0, -88, 8 + Math.sin(t * 30) * 3, '#ffd23e', t * 6);
+        c.restore();
+        break;
+      }
+      case 'shroom': {
+        c.save(); c.scale(0.92, 0.92); c.translate(0, bob * 0.5);
+        rr(c, -12, -34, 24, 34, 10); c.fillStyle = P.shroom.stem; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
+        c.save(); c.translate(0, -34 - act * 3);
+        c.beginPath(); c.moveTo(-34, 4); c.quadraticCurveTo(-36, -34, 0, -38); c.quadraticCurveTo(36, -34, 34, 4); c.quadraticCurveTo(0, 12, -34, 4); c.closePath();
+        c.fillStyle = P.shroom.cap; c.fill(); c.lineWidth = 4.5; c.strokeStyle = INK; c.stroke();
+        circ(c, -14, -16, 6, P.shroom.spot, 0); circ(c, 10, -22, 5, P.shroom.spot, 0); circ(c, 21, -6, 4, P.shroom.spot, 0);
+        c.restore();
+        face(c, 0, -16, 0.6, { ex: 7, er: 4.5, look: 1, mouth: act > 0.3 ? 'o' : 'smile' });
+        if (act > 0.35) { c.globalAlpha *= act * 0.55; circ(c, 26, -26, 8 * act, '#d8b8f0', 0); circ(c, 34, -20, 5 * act, '#d8b8f0', 0); c.globalAlpha /= act * 0.55; }
+        c.restore();
+        break;
+      }
+      case 'chomper': {
+        stem(c, 52);
+        c.save(); c.translate(act * 12, -46 + bob);
+        const chew = o.chew || 0;
+        const open = chew > 0 ? 0.1 + Math.abs(Math.sin(t * 9)) * 0.05 : 0.34 + Math.sin(t * 2.2) * 0.1 + act * 0.45;
+        circ(c, 0, 0, 30, P.chomper.body, 4.5);
+        leaf(c, -6, -28, 14, -Math.PI * 0.5);
+        // 大嘴
+        c.beginPath(); c.moveTo(4, 0); c.arc(4, 0, 30, -open, open); c.closePath();
+        c.fillStyle = P.chomper.mouth; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
+        c.fillStyle = '#fff';
+        for (const s of [-1, 1]) for (let i = 0; i < 3; i++) {
+          const a = s * open * (0.3 + i * 0.3);
+          const tx = 4 + Math.cos(a) * 27, ty = Math.sin(a) * 27;
+          c.beginPath(); c.moveTo(tx, ty);
+          c.lineTo(tx - Math.cos(a) * 8 - Math.sin(a) * 4 * s, ty - Math.sin(a) * 8 + Math.cos(a) * 4 * s);
+          c.lineTo(tx - Math.cos(a) * 8 + Math.sin(a) * 4 * s, ty - Math.sin(a) * 8 - Math.cos(a) * 4 * s);
+          c.closePath(); c.fill();
+        }
+        // 嘴唇
+        c.lineWidth = 5; c.strokeStyle = P.chomper.lip;
+        c.beginPath(); c.arc(4, 0, 31, -open - 0.12, -open + 0.05); c.stroke();
+        c.beginPath(); c.arc(4, 0, 31, open - 0.05, open + 0.12); c.stroke();
+        face(c, -10, -8, 0.62, { ex: 6.5, er: 4.5, look: 2, mouth: chew > 0 ? 'smile' : 'angry', brow: chew <= 0 });
+        if (chew > 0) { c.globalAlpha *= 0.85; ell(c, -4, 12, 15 + Math.sin(t * 9) * 2, 11, P.chomper.dark, 0); c.globalAlpha /= 0.85; }
+        c.restore();
+        break;
+      }
+      case 'lightning': {
+        stem(c, 58);
+        c.save(); c.translate(0, -56 + bob);
+        leaf(c, -4, -4, 16, -Math.PI * 0.78, P.lightning.stem);
+        leaf(c, 4, 0, 16, -Math.PI * 0.22, P.lightning.stem);
+        const glow = 0.5 + 0.5 * Math.sin(t * 5);
+        c.globalAlpha *= 0.2 + glow * 0.18 + act * 0.2; circ(c, 0, -14, 22 + act * 7, P.lightning.bulb, 0); c.globalAlpha /= 0.2 + glow * 0.18 + act * 0.2;
+        circ(c, 0, -14, 15, P.lightning.bulb, 4);
+        line(c, [[-5, -19], [0, -12], [5, -19]], 2.5, '#e8a020');
+        if (act > 0.3 || glow > 0.82) { star(c, 16, -27, 5 + act * 4, P.lightning.glow, t * 7); star(c, -15, -25, 4 + act * 3, P.lightning.spark, -t * 6); }
+        face(c, 0, -12, 0.5, { ex: 6, er: 4, look: 1, mouth: act > 0.3 ? 'o' : 'smile', blush: false });
+        c.restore();
+        break;
+      }
+      case 'melon': {
+        stem(c, 38);
+        c.save(); c.translate(0, -32 + bob * 0.5);
+        c.save(); c.rotate(-0.55 + act * 1.0);
+        line(c, [[0, 0], [34, -16]], 7, P.melon.arm);
+        c.save(); c.translate(34, -16); c.rotate(act * 2);
+        circ(c, 0, 0, 16, P.melon.body, 4);
+        c.save(); c.beginPath(); c.arc(0, 0, 14, 0, Math.PI * 2); c.clip();
+        for (let i = -1; i <= 1; i++) line(c, [[i * 9 - 3, -16], [i * 9 + 3, 16]], 4, P.melon.stripe);
+        c.restore();
+        c.restore();
+        c.restore();
+        rr(c, -21, -6, 42, 18, 8); c.fillStyle = P.melon.basket; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
+        line(c, [[-21, 2], [21, 2]], 3, '#a9744f');
+        face(c, 0, 2, 0.55, { ex: 7, er: 4.5, look: 2, mouth: act > 0.3 ? 'o' : 'smile' });
+        c.restore();
+        break;
+      }
+    }
+    c.restore();
+  }
+
+  /* ---------- 僵尸 ---------- */
+  function zombie(c, type, t, o = {}) {
+    const walk = o.eat ? 0 : Math.sin(t * (type === 'imp' ? 13 : type === 'garg' ? 4 : 7) + (o.seed || 0));
+    const bob = Math.abs(walk) * (type === 'garg' ? 4 : 3);
+    const sc = type === 'king' ? 1.55 : type === 'garg' ? 1.95 : type === 'imp' ? 0.62 : 1;
+    const jump = o.jump || 0;
+    c.save();
+    c.scale(sc, sc);
+    c.lineJoin = 'round'; c.lineCap = 'round';
+    if (o.dying) { c.rotate(o.dying * 1.4); c.globalAlpha *= 1 - o.dying; }
+    c.translate(0, -bob - jump);
+    const lean = o.eat ? 0.14 + Math.sin(t * 14) * 0.05 : (type === 'vault' && o.vault !== 'done' ? 0.16 : 0.05);
+    c.rotate(-lean * 0.4);
+    const bodyCol = type === 'king' ? P.zking.robe : type === 'garg' ? P.zgarg.body : type === 'imp' ? P.zimp.body : P.zbasic.body;
+    const darkCol = type === 'king' ? P.zking.dark : type === 'garg' ? P.zgarg.dark : type === 'imp' ? P.zimp.dark : P.zbasic.dark;
+    const headCol = type === 'garg' ? P.zgarg.head : P.zbasic.head;
+    // 腿
+    const leg = walk * (type === 'garg' ? 10 : 8);
+    if (jump > 0) {
+      line(c, [[-8, -22], [-15, -13], [-6, -7]], 8, darkCol);
+      line(c, [[8, -22], [15, -13], [6, -7]], 8, darkCol);
+    } else {
+      line(c, [[-8, -22], [-8 + leg, 0]], 8, darkCol);
+      line(c, [[8, -22], [8 - leg, 0]], 8, darkCol);
+      ell(c, -8 + leg, 0, 8, 4.5, '#3a3a46', 3);
+      ell(c, 8 - leg, 0, 8, 4.5, '#3a3a46', 3);
+    }
+    // 身体
+    rr(c, -20, -58, 40, 40, 12);
+    c.fillStyle = bodyCol; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
+    if (type === 'king') {
+      c.beginPath(); c.moveTo(-20, -52); c.quadraticCurveTo(-38, -30, -30, -4); c.lineTo(-18, -18); c.closePath();
+      c.fillStyle = P.zking.dark; c.fill(); c.stroke();
+    } else if (type === 'garg') {
+      line(c, [[-12, -58], [-12, -30]], 5, darkCol);
+      line(c, [[12, -58], [12, -30]], 5, darkCol);
+      circ(c, -12, -30, 3.5, '#ffd23e', 2); circ(c, 12, -30, 3.5, '#ffd23e', 2);
+      rr(c, -16, -34, 32, 16, 6); c.fillStyle = darkCol; c.fill(); c.stroke();
+    } else if (type !== 'imp') {
+      line(c, [[-10, -58], [-10, -40]], 3.5, darkCol);
+      line(c, [[10, -58], [10, -40]], 3.5, darkCol);
+      circ(c, -10, -40, 3, '#ffd23e', 2); circ(c, 10, -40, 3, '#ffd23e', 2);
+    }
+    // 手臂
+    const arm = o.eat ? Math.sin(t * 14) * 6 : walk * 3;
+    if (type === 'garg') {
+      const sw = o.smash || 0;
+      c.save(); c.translate(-14, -50); c.rotate(-0.5 + sw * 1.5);
+      line(c, [[0, 0], [-22, -14]], 9, bodyCol);
+      c.save(); c.translate(-22, -14); c.rotate(-0.4);
+      line(c, [[0, 0], [0, -26]], 6, P.zgarg.hammer);
+      rr(c, -13, -44, 26, 20, 5); c.fillStyle = '#8fa0ac'; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
+      line(c, [[-13, -34], [13, -34]], 3, '#6a7a86');
+      c.restore();
+      circ(c, -22, -14, 7, headCol, 3.5);
+      c.restore();
+      line(c, [[14, -50], [-20 + arm, -40]], 9, bodyCol);
+      circ(c, -22 + arm, -40, 7, headCol, 3.5);
+      if (!o.threw) {
+        c.save(); c.translate(20, -62); c.scale(0.42, 0.42);
+        circ(c, 0, 0, 20, P.zimp.body, 4);
+        circ(c, -6, -3, 3, INK, 0); circ(c, 6, -3, 3, INK, 0);
+        c.beginPath(); c.arc(0, 4, 5, 0, Math.PI); c.lineWidth = 2.5; c.strokeStyle = INK; c.stroke();
+        c.restore();
+      }
+    } else {
+      line(c, [[-14, -50], [-30 - arm, -44]], 8, bodyCol);
+      circ(c, -32 - arm, -44, 6.5, headCol, 3.5);
+      line(c, [[14, -50], [-24 + arm, -38]], 8, bodyCol);
+      circ(c, -26 + arm, -38, 6.5, headCol, 3.5);
+    }
+    // 手持道具
+    if (type === 'vault' && o.vault !== 'done') {
+      line(c, [[-30 - arm, -44], [-34, 8]], 5, P.zvault.pole);
+      line(c, [[-34, -6], [-34, 2]], 7, P.zvault.band);
+      ell(c, -34, 10, 7, 3.5, P.zvault.band, 3);
+    } else if (type === 'news') {
+      c.save(); c.translate(-30 - arm * 0.4, -46);
+      if (!o.rage) {
+        rr(c, -16, -14, 32, 28, 3); c.fillStyle = P.znews.paper; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
+        line(c, [[0, -14], [0, 14]], 2.5, '#d8d0c0');
+        for (let i = 0; i < 3; i++) { line(c, [[-12, -8 + i * 7], [-3, -8 + i * 7]], 2, P.znews.print); line(c, [[3, -8 + i * 7], [12, -8 + i * 7]], 2, P.znews.print); }
+      } else {
+        c.save(); c.rotate(-0.35); rr(c, -18, -10, 14, 20, 2); c.fillStyle = P.znews.paper; c.fill(); c.lineWidth = 3; c.strokeStyle = INK; c.stroke(); c.restore();
+        c.save(); c.rotate(0.45); rr(c, 4, -12, 14, 20, 2); c.fillStyle = P.znews.paper; c.fill(); c.stroke(); c.restore();
+      }
+      c.restore();
+    } else if (type === 'shield') {
+      c.save(); c.translate(-34, -40);
+      rr(c, -13, -32, 26, 66, 11); c.fillStyle = P.zshield.shield; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
+      rr(c, -9, -28, 18, 58, 8); c.fillStyle = P.zshield.dark; c.fill();
+      circ(c, 0, -6, 7, P.zshield.rim, 3);
+      if (o.hp < 0.5) line(c, [[-8, -20], [2, -8], [-6, 4], [4, 16]], 2.5, '#1f8a78');
+      c.restore();
+    }
+    // 头
+    c.save(); c.translate(-2, -78 + (o.eat ? Math.sin(t * 14) * 2 : 0));
+    circ(c, 0, 0, 24, headCol, 4);
+    if (type === 'rabbit') {
+      c.save();
+      ell(c, -10, -30, 7, 18, P.zrabbit.hood, 3.5);
+      ell(c, 8, -32, 7, 20, P.zrabbit.hood, 3.5);
+      ell(c, -10, -28, 3, 11, P.zrabbit.inner, 0);
+      ell(c, 8, -30, 3, 12, P.zrabbit.inner, 0);
+      c.beginPath(); c.arc(0, -4, 25, Math.PI * 0.95, Math.PI * 2.05); c.lineWidth = 10; c.strokeStyle = P.zrabbit.hood; c.stroke();
+      c.lineWidth = 3.5; c.strokeStyle = INK; c.beginPath(); c.arc(0, -4, 29, Math.PI * 0.98, Math.PI * 2.02); c.stroke();
+      c.restore();
+    } else if (type === 'sheep') {
+      for (let i = 0; i < 7; i++) {
+        const a = Math.PI * (0.9 + i * 0.18);
+        circ(c, Math.cos(a) * 24, Math.sin(a) * 22 - 4, 9, P.zsheep.wool, 3);
+      }
+      c.save(); c.rotate(-0.3); ell(c, -26, -6, 8, 5, P.zsheep.horn, 3); c.restore();
+      c.save(); c.rotate(0.3); ell(c, 26, -6, 8, 5, P.zsheep.horn, 3); c.restore();
+    } else if (type === 'pot') {
+      c.save(); c.translate(0, -18);
+      rr(c, -24, -18, 48, 26, 6); c.fillStyle = P.zpot.pot; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
+      rr(c, -28, 6, 56, 7, 3); c.fillStyle = P.zpot.dark; c.fill(); c.stroke();
+      line(c, [[24, -8], [34, -8], [34, 2]], 4, P.zpot.dark);
+      if (o.hp < 0.5) line(c, [[-14, -12], [-6, -4], [-14, 2]], 3, P.zpot.dark);
+      c.restore();
+    } else if (type === 'king') {
+      c.save(); c.translate(0, -26);
+      c.beginPath(); c.moveTo(-18, 8); c.lineTo(-18, -8); c.lineTo(-9, 0); c.lineTo(0, -12); c.lineTo(9, 0); c.lineTo(18, -8); c.lineTo(18, 8); c.closePath();
+      c.fillStyle = P.zking.crown; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
+      circ(c, 0, -12, 3.5, '#ff5a4e', 2.5);
+      c.restore();
+    } else if (type === 'cone' && !o.coneOff) {
+      c.save(); c.translate(2, -20); c.rotate(0.12);
+      c.beginPath(); c.moveTo(-16, 6); c.lineTo(-4, -30); c.lineTo(4, -30); c.lineTo(16, 6); c.closePath();
+      c.fillStyle = P.zcone.cone; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
+      line(c, [[-10, -8], [10, -8]], 5, P.zcone.stripe);
+      rr(c, -19, 4, 38, 7, 3); c.fillStyle = P.zcone.dark; c.fill(); c.stroke();
+      c.restore();
+    } else if (type === 'garg') {
+      line(c, [[-16, -13], [-4, -8]], 4);
+      line(c, [[16, -13], [4, -8]], 4);
+      line(c, [[10, -20], [16, -10]], 2.5, '#5a6a5e');
+    } else if (type === 'imp') {
+      line(c, [[-2, -24], [6, -31]], 2.5);
+      line(c, [[2, -24], [-4, -32]], 2.5);
+    }
+    // 脸
+    const er = type === 'king' || type === 'garg' ? 8 : 9;
+    const angry = type === 'garg' || type === 'imp' || (type === 'news' && o.rage);
+    ell(c, -8, -2, er, er * 1.1, '#fff', 3);
+    circ(c, -9, -1, er * 0.4, INK, 0);
+    ell(c, 10, -2, er * 0.72, er * 0.85, '#fff', 3);
+    circ(c, 9, -1, er * 0.3, INK, 0);
+    if (angry) { line(c, [[-14, -11], [-4, -7]], 3); line(c, [[15, -11], [6, -7]], 3); }
+    if (type === 'news' && !o.rage) {
+      ell(c, -8, -2, 11, 12, null, 2.5); ell(c, 10, -2, 9, 10, null, 2.5); line(c, [[-1, -3], [3, -3]], 2.5);
+    }
+    c.globalAlpha *= 0.7; ell(c, -18, 8, 5, 3.2, P.blush, 0); ell(c, 18, 8, 5, 3.2, P.blush, 0); c.globalAlpha /= 0.7;
+    c.lineWidth = 3; c.strokeStyle = INK;
+    c.beginPath();
+    if (o.eat || (type === 'garg' && (o.smash || 0) > 0.3)) { c.ellipse(2, 12, 6, 5 + Math.abs(Math.sin(t * 14)) * 4, 0, 0, Math.PI * 2); c.fillStyle = '#7a3b3b'; c.fill(); c.stroke(); }
+    else if (angry) { c.moveTo(-4, 13); c.lineTo(8, 11); c.stroke(); }
+    else { c.arc(2, 10, 6, Math.PI * 0.1, Math.PI * 0.9); c.stroke(); }
+    if (type !== 'garg' && type !== 'imp') line(c, [[-2, -24], [4, -28]], 2.5);
+    c.restore();
+    // 减速冰霜
+    if (o.slow) {
+      c.globalAlpha *= 0.4; circ(c, 0, -50, 34, '#7fe3d2', 0); c.globalAlpha /= 0.4;
+      star(c, 18, -84, 7, '#bff4ea', t);
+    }
+    c.restore();
+  }
+
+  /* ---------- 阳光 / 拖车 / 子弹 ---------- */
+  function sun(c, t, r) {
+    c.save();
+    c.rotate(t * 0.6);
+    c.globalAlpha *= 0.9;
+    for (let i = 0; i < 8; i++) {
+      c.save(); c.rotate(Math.PI / 4 * i);
+      c.beginPath(); c.moveTo(-r * 0.28, -r * 0.8); c.lineTo(0, -r * 1.35); c.lineTo(r * 0.28, -r * 0.8); c.closePath();
+      c.fillStyle = '#ffd23e'; c.fill(); c.lineWidth = 3; c.strokeStyle = INK; c.stroke();
+      c.restore();
+    }
+    c.globalAlpha /= 0.9;
+    circ(c, 0, 0, r, '#ffe27a', 3.5);
+    circ(c, 0, 0, r * 0.72, '#ffd23e', 0);
+    c.rotate(-t * 0.6);
+    face(c, 0, -r * 0.1, r / 34, { ex: r * 0.3, er: r * 0.16, blush: false });
+    c.restore();
+  }
+  function mower(c, t, active) {
+    c.save();
+    c.lineJoin = 'round';
+    const spin = active ? t * 20 : 0;
+    // 车轮
+    for (const [wx, wr] of [[-18, 12], [16, 9]]) {
+      circ(c, wx, -wr, wr, '#3a3a46', 3.5);
+      c.save(); c.translate(wx, -wr); c.rotate(spin);
+      line(c, [[-wr * 0.6, 0], [wr * 0.6, 0]], 3, '#8a8a96');
+      line(c, [[0, -wr * 0.6], [0, wr * 0.6]], 3, '#8a8a96');
+      c.restore();
+      circ(c, wx, -wr, wr * 0.3, '#b8c4cc', 2.5);
+    }
+    // 车身
+    rr(c, -30, -34, 58, 20, 7); c.fillStyle = '#ff5a4e'; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
+    rr(c, -26, -44, 22, 12, 4); c.fillStyle = '#d63a30'; c.fill(); c.stroke();
+    circ(c, 24, -26, 4, '#ffd23e', 2.5);
+    // 司机（戴帽小人）
+    circ(c, -12, -52, 11, '#ffd9b8', 3.5);
+    c.beginPath(); c.arc(-12, -55, 11, Math.PI, Math.PI * 2); c.fillStyle = '#8a5a2b'; c.fill(); c.lineWidth = 3; c.strokeStyle = INK; c.stroke();
+    line(c, [[-23, -55], [-1, -55]], 3.5);
+    circ(c, -15, -51, 2.2, INK, 0); circ(c, -8, -51, 2.2, INK, 0);
+    c.beginPath(); c.arc(-11, -47, 3.5, 0, Math.PI); c.lineWidth = 2.5; c.strokeStyle = INK; c.stroke();
+    ell(c, -12, -42, 8, 6, '#e8843a', 3); // 胡子
+    line(c, [[-4, -44], [6, -38]], 5, '#ffd9b8');
+    c.restore();
+  }
+  function shot(c, kind, t) {
+    c.save();
+    if (kind === 'ice') {
+      c.rotate(t * 8);
+      ell(c, 0, 0, 11, 9, '#7fe3d2', 3);
+      line(c, [[-6, -4], [6, 4]], 3, '#2bb39c');
+      star(c, 8, -8, 5, '#bff4ea', t * 3);
+    } else if (kind === 'spore') {
+      c.globalAlpha *= 0.85;
+      circ(c, 0, 0, 8, '#b98ae8', 3);
+      c.globalAlpha *= 0.5; circ(c, -6, 3, 5, '#d8b8f0', 0); circ(c, 6, -3, 4, '#d8b8f0', 0); c.globalAlpha /= 0.5;
+      c.globalAlpha /= 0.85;
+    } else if (kind === 'melon') {
+      c.rotate(t * 9);
+      circ(c, 0, 0, 15, '#4a9a30', 3.5);
+      c.save(); c.beginPath(); c.arc(0, 0, 13, 0, Math.PI * 2); c.clip();
+      for (let i = -1; i <= 1; i++) line(c, [[i * 9 - 3, -16], [i * 9 + 3, 16]], 4, '#2e7a1e');
+      c.restore();
+      c.globalAlpha *= 0.35; circ(c, -4, -5, 4, '#fff', 0); c.globalAlpha /= 0.35;
+    } else {
+      circ(c, 0, 0, 10, '#5aa7e8', 3);
+      c.globalAlpha *= 0.4; circ(c, -3, -3, 3.5, '#fff', 0); c.globalAlpha /= 0.4;
+      leaf(c, -2, -9, 6, -Math.PI * 0.6);
+    }
+    c.restore();
+  }
+
+  /* ---------- 背景 ---------- */
+  function cloud(c, x, y, s, t) {
+    c.save(); c.translate(x, y); c.scale(s, s);
+    c.beginPath();
+    c.moveTo(-46, 12);
+    c.quadraticCurveTo(-60, 12, -58, -2);
+    c.quadraticCurveTo(-56, -14, -42, -14);
+    c.quadraticCurveTo(-38, -26, -22, -24);
+    c.quadraticCurveTo(-12, -34, 4, -30);
+    c.quadraticCurveTo(20, -34, 28, -22);
+    c.quadraticCurveTo(44, -22, 46, -8);
+    c.quadraticCurveTo(58, -6, 56, 6);
+    c.quadraticCurveTo(54, 12, 44, 12);
+    c.closePath();
+    c.fillStyle = '#fff'; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
+    circ(c, -8, 0, 2.4, INK, 0); circ(c, 8, 0, 2.4, INK, 0);
+    c.beginPath(); c.arc(0, 3, 5, 0.2, Math.PI - 0.2); c.lineWidth = 2.5; c.strokeStyle = INK; c.stroke();
+    c.restore();
+  }
+  function background(c, W, H, night, t, lawn) {
+    const g = c.createLinearGradient(0, 0, 0, H * 0.5);
+    if (night) { g.addColorStop(0, '#241f4e'); g.addColorStop(1, '#4a3f8c'); }
+    else { g.addColorStop(0, '#8ed8f8'); g.addColorStop(1, '#c9f0ff'); }
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+    if (night) {
+      for (let i = 0; i < 40; i++) {
+        const x = (i * 137.5) % W, y = (i * 61.3) % (lawn.top - 20);
+        c.globalAlpha = 0.4 + 0.6 * Math.abs(Math.sin(t * 1.5 + i));
+        circ(c, x, y, i % 5 ? 1.6 : 2.6, '#fff3c9', 0);
+      }
+      c.globalAlpha = 1;
+      circ(c, W - 130, 70, 34, '#fff3c9', 4);
+      c.globalAlpha = 0.25; circ(c, W - 142, 62, 8, '#e8cf90', 0); circ(c, W - 120, 80, 5, '#e8cf90', 0); c.globalAlpha = 1;
+    } else {
+      c.save(); c.translate(360, 62); sun(c, t * 0.4, 30); c.restore();
+      for (let i = 0; i < 3; i++) {
+        const cx = ((t * 12 + i * 460) % (W + 260)) - 130, cy = 46 + i * 30;
+        cloud(c, cx, cy, 1 - i * 0.15, t);
+      }
+    }
+    // 远山 / 栅栏
+    c.fillStyle = night ? '#3a3170' : '#a8e063';
+    c.beginPath(); c.moveTo(0, lawn.top + 6);
+    c.quadraticCurveTo(W * 0.25, lawn.top - 46, W * 0.5, lawn.top + 2);
+    c.quadraticCurveTo(W * 0.75, lawn.top - 40, W, lawn.top + 4);
+    c.lineTo(W, lawn.top + 30); c.lineTo(0, lawn.top + 30); c.closePath(); c.fill();
+    c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
+    // 栅栏
+    const fc = night ? '#6a5aa8' : '#c9a06b';
+    for (let x = 260; x < W; x += 34) {
+      c.beginPath(); c.moveTo(x, lawn.top - 4); c.lineTo(x, lawn.top - 30); c.lineTo(x + 8, lawn.top - 40); c.lineTo(x + 16, lawn.top - 30); c.lineTo(x + 16, lawn.top - 4); c.closePath();
+      c.fillStyle = fc; c.fill(); c.lineWidth = 3; c.strokeStyle = INK; c.stroke();
+    }
+    line(c, [[250, lawn.top - 18], [W, lawn.top - 18]], 5, fc);
+    // 草坪外围地面
+    const gnd = night ? '#3f5a4a' : '#7db54a';
+    c.fillStyle = gnd;
+    c.fillRect(210, lawn.top - 2, W - 210, H - lawn.top + 2);
+    c.fillRect(0, lawn.top + lawn.cell * 5 + 2, W, H);
+    c.fillStyle = night ? '#4a6b58' : '#8fc452';
+    for (let i = 0; i < 14; i++) {
+      const x = 30 + i * 92, y = lawn.top + lawn.cell * 5 + 34 + (i % 3) * 18;
+      c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 3, y - 12, x + 6, y); c.quadraticCurveTo(x + 9, y - 10, x + 12, y); c.closePath(); c.fill();
+    }
+    for (let i = 0; i < 5; i++) {
+      const x = 300 + i * 210, y = lawn.top + lawn.cell * 5 + 52;
+      circ(c, x, y, 5, night ? '#b9a8ff' : '#ff9eb5', 2.5);
+      circ(c, x, y, 2, '#ffd23e', 0);
+    }
+    // 草坪
+    for (let r = 0; r < 5; r++) for (let col = 0; col < 9; col++) {
+      const x = lawn.left + col * lawn.cell, y = lawn.top + r * lawn.cell;
+      const even = (r + col) % 2 === 0;
+      c.fillStyle = night ? (even ? '#6f8f7a' : '#64876f') : (even ? '#9ccf5f' : '#8fc452');
+      rr(c, x + 1, y + 1, lawn.cell - 2, lawn.cell - 2, 7); c.fill();
+      c.globalAlpha = 0.08; c.fillStyle = '#000'; c.fillRect(x + 4, y + lawn.cell - 10, lawn.cell - 8, 6); c.globalAlpha = 1;
+    }
+    c.lineWidth = 4; c.strokeStyle = INK; rr(c, lawn.left - 2, lawn.top - 2, lawn.cell * 9 + 4, lawn.cell * 5 + 4, 10); c.stroke();
+    // 左侧小屋
+    c.save();
+    rr(c, -30, lawn.top - 10, 250, lawn.cell * 5 + 40, 14);
+    c.fillStyle = night ? '#5a4a8c' : '#e8843a'; c.fill(); c.lineWidth = 4.5; c.strokeStyle = INK; c.stroke();
+    c.beginPath(); c.moveTo(-40, lawn.top - 6); c.lineTo(95, lawn.top - 78); c.lineTo(230, lawn.top - 6); c.closePath();
+    c.fillStyle = night ? '#3a3170' : '#c2543f'; c.fill(); c.stroke();
+    rr(c, 60, lawn.top + 150, 90, 150, 10); c.fillStyle = night ? '#2e2a5e' : '#8a5a2b'; c.fill(); c.stroke();
+    circ(c, 134, lawn.top + 226, 5, '#ffd23e', 2.5);
+    rr(c, 60, lawn.top + 30, 80, 70, 10); c.fillStyle = night ? '#ffd23e' : '#bff0ff'; c.fill(); c.stroke();
+    line(c, [[100, lawn.top + 30], [100, lawn.top + 100]], 3.5);
+    line(c, [[60, lawn.top + 65], [140, lawn.top + 65]], 3.5);
+    if (night) { c.globalAlpha = 0.35; circ(c, 100, lawn.top + 65, 46, '#ffd23e', 0); c.globalAlpha = 1; }
+    c.restore();
+    // 右侧灌木
+    for (let i = 0; i < 4; i++) {
+      const y = lawn.top + 40 + i * 130;
+      c.save(); c.translate(W - 40, y);
+      ell(c, 0, 0, 52, 40, night ? '#3f5a4a' : '#5da53f', 4);
+      ell(c, -30, 18, 30, 24, night ? '#3f5a4a' : '#5da53f', 4);
+      c.globalAlpha = 0.5; circ(c, -10, -10, 4, night ? '#6f8f7a' : '#8bc34a', 0); circ(c, 14, 4, 4, night ? '#6f8f7a' : '#8bc34a', 0); c.globalAlpha = 1;
+      c.restore();
+    }
+    if (night) {
+      for (let i = 0; i < 8; i++) {
+        const x = lawn.left + ((i * 173 + t * 26) % (lawn.cell * 9));
+        const y = lawn.top + 60 + ((i * 97) % (lawn.cell * 4)) + Math.sin(t * 2 + i) * 12;
+        c.globalAlpha = 0.5 + 0.5 * Math.sin(t * 3 + i * 2);
+        circ(c, x, y, 3, '#d8ff9e', 0);
+        c.globalAlpha = 0.2; circ(c, x, y, 8, '#d8ff9e', 0);
+      }
+      c.globalAlpha = 1;
+    }
+  }
+
+  /* ---------- UI 小图 ---------- */
+  function portrait(cv, type) {
+    const c = cv.getContext('2d');
+    c.clearRect(0, 0, cv.width, cv.height);
+    c.save(); c.translate(cv.width / 2, cv.height * 0.92); c.scale(cv.width / 110, cv.width / 110);
+    plant(c, type, 0.8, {});
+    c.restore();
+  }
+  function icon(cv, kind) {
+    const c = cv.getContext('2d');
+    const s = cv.width / 72;
+    c.clearRect(0, 0, cv.width, cv.height);
+    c.save(); c.scale(s, s); c.lineJoin = 'round'; c.lineCap = 'round';
+    if (kind === 'shop') {
+      rr(c, 14, 30, 44, 30, 6); c.fillStyle = '#fff3c9'; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
+      c.beginPath(); c.moveTo(10, 30); c.lineTo(16, 14); c.lineTo(56, 14); c.lineTo(62, 30); c.closePath();
+      c.fillStyle = '#ff5a4e'; c.fill(); c.stroke();
+      for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(16 + i * 10.6 + 5, 30, 5.3, 0, Math.PI); c.fillStyle = i % 2 ? '#fff' : '#ff5a4e'; c.fill(); c.lineWidth = 2.5; c.stroke(); }
+      rr(c, 30, 42, 14, 18, 4); c.fillStyle = '#8a5a2b'; c.fill(); c.stroke();
+      c.font = 'bold 11px sans-serif'; c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText('SHOP', 36, 25);
+    } else if (kind === 'trophy') {
+      c.beginPath(); c.moveTo(22, 14); c.lineTo(50, 14); c.lineTo(48, 34); c.quadraticCurveTo(36, 44, 24, 34); c.closePath();
+      c.fillStyle = '#ffd23e'; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
+      c.beginPath(); c.arc(18, 22, 8, Math.PI * 0.5, Math.PI * 1.5); c.lineWidth = 4; c.stroke();
+      c.beginPath(); c.arc(54, 22, 8, -Math.PI * 0.5, Math.PI * 0.5); c.stroke();
+      line(c, [[36, 42], [36, 50]], 5);
+      rr(c, 24, 50, 24, 8, 3); c.fillStyle = '#e8b06b'; c.fill(); c.lineWidth = 3.5; c.stroke();
+      star(c, 36, 26, 8, '#fff3c9', 0);
+    } else {
+      circ(c, 36, 36, 24, '#4dd9c0', 3.5);
+      c.font = 'bold 34px sans-serif'; c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.lineWidth = 3; c.strokeStyle = INK; c.strokeText('?', 36, 38); c.fillText('?', 36, 38);
+    }
+    c.restore();
+  }
+  function mascot(cv, t) {
+    const c = cv.getContext('2d');
+    c.clearRect(0, 0, cv.width, cv.height);
+    c.save(); c.translate(cv.width * 0.42, cv.height * 0.94); c.scale(cv.width / 200, cv.width / 200);
+    plant(c, 'banana', t, { act: (Math.sin(t * 3) + 1) / 2 * 0.6 });
+    c.restore();
+    c.save(); c.translate(cv.width * 0.78, cv.height * 0.96); c.scale(cv.width / 260, cv.width / 260);
+    plant(c, 'berry', t + 1, {});
+    c.restore();
+  }
+  function cast(cv, t) {
+    const c = cv.getContext('2d');
+    c.clearRect(0, 0, cv.width, cv.height);
+    const s = cv.width / 900;
+    c.save(); c.scale(s, s);
+    c.save(); c.translate(120, 282); c.scale(1.5, 1.5); plant(c, 'sunflower', t, {}); c.restore();
+    c.save(); c.translate(275, 286); c.scale(1.5, 1.5); plant(c, 'chomper', t, { act: (Math.sin(t * 3) + 1) / 2 * 0.7 }); c.restore();
+    c.save(); c.translate(425, 286); c.scale(1.5, 1.5); plant(c, 'melon', t + 2, { act: (Math.sin(t * 4) + 1) / 2 }); c.restore();
+    c.save(); c.translate(600, 286); c.scale(1.6, 1.6); zombie(c, 'vault', t, { vault: 'ready' }); c.restore();
+    c.save(); c.translate(775, 292); c.scale(1.05, 1.05); zombie(c, 'garg', t + 1, { smash: (Math.sin(t * 2) + 1) / 2 * 0.6 }); c.restore();
+    c.restore();
+  }
+  function thumb(cv, lv) {
+    const c = cv.getContext('2d');
+    const W = cv.width, H = cv.height, s = W / 380;
+    c.save(); c.scale(s, s);
+    const h = H / s;
+    const g = c.createLinearGradient(0, 0, 0, h * 0.5);
+    if (lv.night) { g.addColorStop(0, '#241f4e'); g.addColorStop(1, '#4a3f8c'); }
+    else { g.addColorStop(0, '#8ed8f8'); g.addColorStop(1, '#c9f0ff'); }
+    c.fillStyle = g; c.fillRect(0, 0, 380, h);
+    if (lv.night) { for (let i = 0; i < 14; i++) circ(c, (i * 53) % 380, (i * 29) % 50, 1.8, '#fff3c9', 0); }
+    else { c.save(); c.translate(40, 30); sun(c, 0.8, 16); c.restore(); }
+    c.fillStyle = lv.night ? '#3a3170' : '#a8e063';
+    c.beginPath(); c.moveTo(0, 62); c.quadraticCurveTo(190, 30, 380, 60); c.lineTo(380, 80); c.lineTo(0, 80); c.closePath(); c.fill();
+    for (let r = 0; r < 4; r++) for (let col = 0; col < 8; col++) {
+      c.fillStyle = lv.night ? ((r + col) % 2 ? '#64876f' : '#6f8f7a') : ((r + col) % 2 ? '#8fc452' : '#9ccf5f');
+      rr(c, 40 + col * 42, 66 + r * 34, 40, 32, 5); c.fill();
+    }
+    c.lineWidth = 3; c.strokeStyle = INK; rr(c, 38, 64, 8 * 42 + 4, 4 * 34 + 4, 8); c.stroke();
+    c.save(); c.translate(120, 190); c.scale(0.85, 0.85); plant(c, lv.hero || (lv.night ? 'shroom' : 'berry'), 1, {}); c.restore();
+    c.save(); c.translate(200, 196); c.scale(0.8, 0.8); plant(c, 'coconut', 1.4, {}); c.restore();
+    const foe = lv.foe || (lv.boss ? 'king' : (lv.night ? 'sheep' : 'basic'));
+    const fs = foe === 'garg' ? 0.55 : foe === 'king' ? 0.75 : 0.9;
+    c.save(); c.translate(305, 198); c.scale(fs, fs); zombie(c, foe, 1, foe === 'vault' ? { vault: 'ready' } : {}); c.restore();
+    c.restore();
+  }
+  function zap(c, pts, k) {
+    c.save();
+    c.globalAlpha = k;
+    c.lineJoin = 'round'; c.lineCap = 'round';
+    for (const [w, col] of [[9, '#7fe3d2'], [4, '#fff3c9']]) {
+      c.beginPath();
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        c.moveTo(a.x, a.y);
+        for (let s = 1; s <= 4; s++) {
+          const f = s / 4;
+          const jx = s === 4 ? 0 : ((Math.sin((a.x + b.y + s * 37) * 12.9898) * 43758.5453) % 1) * 18 - 9;
+          const jy = s === 4 ? 0 : ((Math.sin((a.y + b.x + s * 71) * 78.233) * 12543.21) % 1) * 18 - 9;
+          c.lineTo(a.x + (b.x - a.x) * f + jx, a.y + (b.y - a.y) * f + jy);
+        }
+      }
+      c.lineWidth = w; c.strokeStyle = col; c.stroke();
+    }
+    c.restore();
+  }
+  function deco(cv, t) {
+    const c = cv.getContext('2d');
+    c.clearRect(0, 0, cv.width, cv.height);
+    const s = cv.width / 560;
+    c.save(); c.scale(s, s); c.lineJoin = 'round';
+    // 画架
+    line(c, [[60, 170], [80, 90], [100, 170]], 6, '#b97f3e');
+    line(c, [[80, 90], [80, 60]], 6, '#b97f3e');
+    rr(c, 42, 62, 76, 66, 6); c.fillStyle = '#fffdf4'; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
+    c.save(); c.translate(80, 118); c.scale(0.5, 0.5); plant(c, 'sunflower', t, {}); c.restore();
+    // 礼物
+    for (const [x, y, col, rib] of [[160, 150, '#ff9eb5', '#ffd23e'], [250, 158, '#b8a8e8', '#ff8a5c'], [330, 150, '#ff9eb5', '#ffd23e']]) {
+      rr(c, x - 26, y - 24, 52, 40, 6); c.fillStyle = col; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
+      line(c, [[x, y - 24], [x, y + 16]], 6, rib);
+      c.beginPath(); c.ellipse(x - 9, y - 30, 9, 6, -0.5, 0, Math.PI * 2); c.ellipse(x + 9, y - 30, 9, 6, 0.5, 0, Math.PI * 2);
+      c.fillStyle = rib; c.fill(); c.lineWidth = 3; c.stroke();
+    }
+    // 玩偶
+    c.save(); c.translate(210, 140); circ(c, 0, 0, 20, '#ffd94a', 4); circ(c, -7, -4, 3, INK, 0); circ(c, 7, -4, 3, INK, 0);
+    c.beginPath(); c.moveTo(-6, 4); c.lineTo(6, 4); c.lineTo(0, 11); c.closePath(); c.fillStyle = '#ff8a5c'; c.fill(); c.lineWidth = 2.5; c.stroke(); c.restore();
+    c.save(); c.translate(300, 138 + Math.sin(t * 2) * 3); zombie(c, 'rabbit', t, {}); c.restore();
+    // 气球
+    for (const [x, col, ch] of [[400, '#ff9eb5', '5'], [440, '#ffd23e', '1']]) {
+      const y = 60 + Math.sin(t * 1.6 + x) * 6;
+      line(c, [[x, y + 26], [x - 6, 150]], 2.5, '#8a8a96');
+      c.beginPath(); c.moveTo(x, y + 26); c.quadraticCurveTo(x - 26, y + 8, x - 22, y - 12); c.quadraticCurveTo(x - 18, y - 32, x, y - 26);
+      c.quadraticCurveTo(x + 18, y - 32, x + 22, y - 12); c.quadraticCurveTo(x + 26, y + 8, x, y + 26); c.closePath();
+      c.fillStyle = col; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
+      c.font = 'bold 22px sans-serif'; c.fillStyle = '#fff'; c.textAlign = 'center'; c.fillText(ch, x, y + 4);
+    }
+    star(c, 490, 140, 22, '#ffd23e', Math.sin(t) * 0.2);
+    c.save(); c.translate(520, 150); circ(c, 0, 0, 16, '#fdf6ee', 3.5); circ(c, -5, -3, 2.4, INK, 0); circ(c, 5, -3, 2.4, INK, 0);
+    ell(c, -8, -14, 5, 9, '#fdf6ee', 3); ell(c, 8, -14, 5, 9, '#fdf6ee', 3); c.restore();
+    c.restore();
+  }
+
+  return { INK, P, rr, ell, circ, line, face, leaf, star, plant, zombie, sun, mower, shot, zap, background, portrait, icon, mascot, cast, thumb, deco };
+})();
