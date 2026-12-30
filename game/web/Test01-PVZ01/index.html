@@ -6,7 +6,7 @@
 <title>果灵守卫 · Fruity Guardians</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=0.0.4-b2">
+<link rel="stylesheet" href="style.css?v=0.0.5">
 </head>
 <body>
 <div id="app">
@@ -19,11 +19,61 @@
       <div class="load-cloud c3"></div>
       <canvas id="load-cast" width="900" height="300"></canvas>
       <h1 class="game-logo">果灵守卫</h1>
-      <p class="game-sub">FRUITY GUARDIANS · 可爱车道塔防 · v0.0.4</p>
+      <p class="game-sub">FRUITY GUARDIANS · 可爱车道塔防 · v0.0.5</p>
       <div class="load-bar"><div id="load-fill"></div><div class="load-flower"></div></div>
       <p id="load-tip">正在加载…</p>
     </div>
     <p class="health-note">健康游戏忠告：抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。</p>
+  </section>
+
+  <!-- ============ 账号登录 / 注册 ============ -->
+  <section id="screen-account" class="screen hidden">
+    <div class="menu-bg soft">
+      <div class="m-cloud c1"></div><div class="m-cloud c2"></div><div class="m-cloud c3"></div>
+      <div class="m-hill h1"></div><div class="m-hill h2"></div>
+      <div class="m-bush b1"></div><div class="m-bush b2"></div>
+    </div>
+    <div class="topbar">
+      <div class="coin-pill acc-brand"><svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="9" fill="#ffd23e" stroke="#33323e" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="#e8a020" stroke-width="2"/></svg><span>果灵守卫</span></div>
+      <button class="round-btn mute-btn" data-mute title="声音开关"></button>
+      <button class="round-btn fs-btn" data-fullscreen title="全屏 (F)"></button>
+    </div>
+    <div class="acc-wrap">
+      <div class="acc-card">
+        <canvas id="acc-mascot" width="240" height="120"></canvas>
+        <h2 id="acc-title" class="acc-title">欢迎回来</h2>
+        <p id="acc-sub" class="acc-sub">登录以加载你的游戏进度</p>
+        <p id="acc-hint" class="acc-hint"></p>
+        <p id="acc-legacy" class="acc-legacy hidden">检测到本机旧存档，注册后会自动继承进度。</p>
+        <form id="acc-form" class="acc-form" autocomplete="off">
+          <label class="acc-field">
+            <span class="acc-label">用户名</span>
+            <input id="acc-user" name="username" type="text" maxlength="16" placeholder="2-16 位中英文 / 数字 / 下划线" autocomplete="username" spellcheck="false">
+          </label>
+          <label class="acc-field">
+            <span class="acc-label">密码</span>
+            <input id="acc-pass" name="password" type="password" maxlength="32" placeholder="至少 4 位" autocomplete="current-password">
+          </label>
+          <label class="acc-field hidden" id="acc-confirm-row">
+            <span class="acc-label">确认密码</span>
+            <input id="acc-pass2" name="confirm" type="password" maxlength="32" placeholder="再输入一次密码" autocomplete="new-password">
+          </label>
+          <p id="acc-error" class="acc-error hidden"></p>
+          <button id="acc-submit" class="candy-btn coral acc-submit" type="submit">登录 / 检测用户名</button>
+          <button id="acc-switch" class="acc-switch" type="button">没有账号？直接注册</button>
+        </form>
+        <div class="acc-data">
+          <span class="acc-data-title">存档管理</span>
+          <div class="acc-data-btns">
+            <button id="btn-save-dir" class="mini-btn" type="button" title="把加密存档写入程序目录">写入目录</button>
+            <button id="btn-export" class="mini-btn" type="button" title="下载 players.enc.json">导出存档</button>
+            <button id="btn-import" class="mini-btn" type="button" title="导入 players.enc.json">导入存档</button>
+            <input id="file-import" type="file" accept=".json,application/json" class="hidden">
+          </div>
+          <p class="acc-note">密码加密后才保存，进度存于本机浏览器；导出 <b>players.enc.json</b> 放到游戏目录即可自动读取。</p>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- ============ 主菜单 ============ -->
@@ -35,6 +85,8 @@
       <canvas id="menu-mascot" width="260" height="260"></canvas>
     </div>
     <div class="topbar">
+      <div class="user-pill" id="menu-user">访客</div>
+      <button class="round-btn logout-btn" id="btn-logout" title="退出登录"><svg viewBox="0 0 24 24"><path d="M13 4 H6 a2 2 0 0 0 -2 2 v12 a2 2 0 0 0 2 2 h7" fill="none" stroke="#33323e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 12 h10 M17 8 l4 4 -4 4" fill="none" stroke="#33323e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div class="coin-pill"><svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="9" fill="#ffd23e" stroke="#33323e" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="#e8a020" stroke-width="2"/></svg><span id="menu-coins">0</span></div>
       <button class="round-btn mute-btn" data-mute title="声音开关"></button>
       <button class="round-btn fs-btn" data-fullscreen title="全屏 (F)"></button>
@@ -130,6 +182,10 @@
           <button class="candy-btn coral" id="btn-resume">继续游戏</button>
           <button class="candy-btn teal" id="btn-restart-pause">重新开始</button>
           <button class="candy-btn cream" id="btn-quit-pause">退出关卡</button>
+          <div class="pause-data">
+            <button class="mini-btn" id="btn-pause-export" type="button">导出存档</button>
+            <button class="mini-btn" id="btn-pause-logout" type="button">退出登录</button>
+          </div>
         </div>
       </div>
       <div id="overlay-result" class="overlay hidden">
@@ -162,15 +218,20 @@
         <li><b>闪电芦苇</b>：链式闪电最多劈 3 个僵尸，还能跨车道跳跃。</li>
         <li><b>西瓜投手</b>：抛物线砸西瓜，落点溅射伤害，盾牌挡不住它。</li>
         <li><b>火炬树桩</b>：蓝莓子弹和孢子穿过它会被点燃，伤害翻倍。</li>
-        <li><b>磁力菇</b>：吸走附近僵尸的盾牌、铁锅和跳跳杆，缴械后更好打。</li>
+        <li><b>磁力菇</b>：吸走附近僵尸的盾牌、铁锅、跳跳杆、铁桶、橄榄球头盔和铁网门，缴械后更好打；金磁力菇还会定期产出金币。</li>
         <li><b>三线射手</b>：一次射击本车道和上下相邻车道，守三路。</li>
-        <li><b>新僵尸</b>：撑杆僵尸跳过第一株植物；报纸僵尸报纸破后狂暴加速；路障僵尸半血掉帽；盾牌僵尸挡住正面子弹；巨人僵尸用锤子砸扁植物，半血还会扔出小鬼。</li>
-        <li><b>更多僵尸</b>：弹簧跳跳踩着跳跳杆连续跳过植物；迪斯科舞者定期召唤伴舞；投石车僵尸停在远处投篮砸植物；雪怪毛毛打不过会转身逃跑，击倒它有重赏。</li>
+        <li><b>僵尸图鉴</b>：撑杆跳过第一株植物；报纸破后狂暴加速；路障半血掉帽；盾牌与铁网门挡住正面子弹；巨人砸扁植物、半血扔小鬼；弹簧跳跳连续跳；舞者召唤伴舞；投石车远处投篮；雪怪打不过会转身逃跑。</li>
+        <li><b>新增僵尸</b>：铁桶高护甲；橄榄球又快又硬；木乃伊缠满绷带；气球僵尸飞越防线（三叶草吹走、西瓜砸落）；惊吓盒靠近植物爆炸；蹦极从天而降偷植物（叶子保护伞可挡）；冰车碾碎植物且免疫冰冻；旗帜僵尸带队冲锋；矿工挖地道绕到后方再反向啃食。</li>
+        <li><b>僵王博士</b>：最后一关登场，驾驶巨型机甲，会召唤僵尸、发射篮球导弹、踩踏植物，击败它赢得最终胜利！</li>
+        <li><b>波次</b>：第一关 6 波，之后每关比前一关多 3 波；开局有 10 秒准备时间，先攒阳光布防。</li>
+        <li><b>果灵图鉴</b>：共 33 种果灵，新增双子向日葵、阳光菇、寒冰菇、毁灭菇、玉米投手、冰西瓜、胆小菇、大喷菇、仙人掌、三叶草、大蒜、南瓜头、叶子保护伞、地刺、地刺王、杨桃、机枪射手、金磁力菇、玉米加农炮、高坚果。</li>
+        <li><b>新果灵本领</b>：南瓜头套在植物外当护甲；大蒜把僵尸赶到相邻车道；叶子保护伞弹开蹦极与投篮；地刺扎脚；三叶草吹走气球；玉米加农炮自动轰击僵尸最密集处；毁灭菇大范围爆炸并留下弹坑。</li>
+        <li><b>账号存档</b>：注册用户名与密码后进度加密保存；输入未注册的用户名会自动转为注册；可在存档管理里导出 / 导入 players.enc.json，换设备也能继续。</li>
         <li><b>铲子</b>：点铲子再点植物可以移除它（快捷键 S）。</li>
         <li><b>小拖车</b>：每条车道最后一道防线，僵尸碰线时冲出去清场，一局一次。</li>
         <li><b>星星</b>：通关 1 星；没有植物被吃掉 +1 星；没用拖车 +1 星。</li>
         <li><b>自适应画面</b>：画面随窗口大小自动缩放，手机横屏体验更佳；点右上角全屏按钮可铺满整个屏幕。</li>
-        <li><b>快捷键</b>：1-9、0 选前十张卡片，其余卡片点选；S 铲子，空格暂停，F 全屏，Esc 关闭弹窗。</li>
+        <li><b>快捷键</b>：1-9、0 选前十张卡片，卡片栏可左右滑动浏览全部 33 张；S 铲子，空格暂停，F 全屏，Esc 关闭弹窗。</li>
       </ul>
       <button class="candy-btn coral" id="btn-help-close">明白啦</button>
     </div>
@@ -178,7 +239,7 @@
 
   <div id="toast" class="hidden"></div>
 </div>
-<script src="art.js?v=0.0.4-b2"></script>
-<script src="game.js?v=0.0.4-b2"></script>
+<script src="art.js?v=0.0.5"></script>
+<script src="game.js?v=0.0.5"></script>
 </body>
 </html>
