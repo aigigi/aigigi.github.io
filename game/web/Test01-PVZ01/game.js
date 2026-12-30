@@ -315,10 +315,15 @@ const LAWN = { left: 252, top: 128, cell: 100, cols: 9, rows: 5 };
 const cv = $('#game-canvas'), cx = cv.getContext('2d');
 let RS = 1;
 function fitCanvas() {
-  RS = Math.min(2, window.devicePixelRatio || 1);
-  cv.width = W * RS; cv.height = H * RS;
   const stage = $('#stage');
-  stage.style.fontSize = (stage.clientWidth / W * 16) + 'px';
+  if (!stage.clientWidth) return;
+  const scale = stage.clientWidth / W;
+  const rs = Math.min(2, Math.max(1, scale * (window.devicePixelRatio || 1)));
+  if (Math.abs(rs - RS) > 0.01) {
+    RS = rs;
+    cv.width = Math.round(W * RS); cv.height = Math.round(H * RS);
+  }
+  stage.style.fontSize = (scale * 16) + 'px';
 }
 let B = null;
 function startBattle(opt) {
@@ -1107,6 +1112,7 @@ document.addEventListener('keydown', e => {
   } else if (e.key === 's' || e.key === 'S') { B.shovel = !B.shovel; B.sel = null; }
   else if (e.key === ' ') { e.preventDefault(); B.paused = !B.paused; $('#overlay-pause').classList.toggle('hidden', !B.paused); }
   else if (e.key === 'Escape') { B.paused = false; $('#overlay-pause').classList.add('hidden'); }
+  else if (e.key === 'f' || e.key === 'F') { toggleFullscreen(); }
 });
 
 /* ---------- 全局 UI ---------- */
@@ -1123,7 +1129,34 @@ $('#btn-ach').onclick = () => { AU.init(); AU.sfx('click'); show('ach'); };
 $('#btn-help').onclick = () => { AU.init(); AU.sfx('click'); $('#modal-help').classList.remove('hidden'); };
 $('#btn-help-close').onclick = () => { AU.sfx('click'); $('#modal-help').classList.add('hidden'); };
 document.addEventListener('pointerdown', () => AU.init(), { once: true });
-window.addEventListener('resize', () => { if (screen === 'battle') fitCanvas(); });
+function onViewport() {
+  if (screen === 'battle') fitCanvas();
+  if (window.innerWidth > window.innerHeight) $('#rotate-hint').classList.add('hidden');
+}
+window.addEventListener('resize', onViewport);
+window.addEventListener('orientationchange', onViewport);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', onViewport);
+
+/* ---------- 全屏 ---------- */
+const FS_IN = '<svg viewBox="0 0 24 24"><path d="M4 9 V4 h5 M20 9 V4 h-5 M4 15 v5 h5 M20 15 v5 h-5" fill="none" stroke="#33323e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const FS_OUT = '<svg viewBox="0 0 24 24"><path d="M9 4 v5 H4 M15 4 v5 h5 M9 20 v-5 H4 M15 20 v-5 h5" fill="none" stroke="#33323e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function fsEl() { return document.fullscreenElement || document.webkitFullscreenElement; }
+function fsIcon() {
+  const on = !!fsEl();
+  $$('[data-fullscreen]').forEach(b => { b.innerHTML = on ? FS_OUT : FS_IN; b.title = on ? '退出全屏 (F)' : '全屏 (F)'; });
+}
+function toggleFullscreen() {
+  if (fsEl()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+  if (navigator.userActivation && !navigator.userActivation.isActive) { toast('全屏需要真实点击触发'); return; }
+  const el = $('#app');
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req) { toast('当前浏览器不支持全屏，画面已自适应铺满窗口'); return; }
+  const p = req.call(el, { navigationUI: 'hide' });
+  if (p && p.catch) p.catch(() => toast('浏览器拒绝了全屏请求'));
+}
+$$('[data-fullscreen]').forEach(b => b.onclick = () => { AU.init(); AU.sfx('click'); toggleFullscreen(); });
+document.addEventListener('fullscreenchange', () => { fsIcon(); onViewport(); });
+document.addEventListener('webkitfullscreenchange', () => { fsIcon(); onViewport(); });
 
 /* ---------- 主循环 ---------- */
 let lastT = performance.now();
@@ -1142,7 +1175,7 @@ function loop(now) {
 }
 
 /* ---------- 启动 ---------- */
-muteIcon();
+muteIcon(); fsIcon();
 $$('canvas[data-icon]').forEach(c => ART.icon(c, c.dataset.icon));
 (() => { const c = $('#sun-icon').getContext('2d'); c.save(); c.translate(28, 28); ART.sun(c, 0.8, 17); c.restore(); })();
 let prog = 0;
