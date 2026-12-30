@@ -866,6 +866,16 @@ const ART = (() => {
       c.save(); c.translate(36, 62); c.scale(0.62, 0.62); seat(c, 'normal', 0.8, {}); c.restore();
     } else if (kind === 'heart') {
       heart(c, 36, 38, 3.4, '#ff5a4e');
+    } else if (kind === 'audio') {
+      rr(c, 12, 26, 24, 34, 6); c.fillStyle = '#5aa7e8'; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
+      circ(c, 24, 45, 8, '#fffdf4', 3); circ(c, 24, 45, 3, '#33323e', 0);
+      circ(c, 24, 33, 3.5, '#ffd23e', 2.5);
+      c.strokeStyle = '#4dd9c0'; c.lineWidth = 3;
+      c.beginPath(); c.arc(40, 43, 8, -0.7, 0.7); c.stroke();
+      c.beginPath(); c.arc(40, 43, 14, -0.7, 0.7); c.stroke();
+      line(c, [[56, 34], [56, 14]], 4, INK);
+      c.beginPath(); c.moveTo(56, 14); c.quadraticCurveTo(64, 18, 66, 25); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
+      ell(c, 51, 35, 6, 4.5, '#ff8a5c', 3);
     } else {
       circ(c, 36, 36, 24, '#4dd9c0', 3.5);
       c.font = 'bold 34px sans-serif'; c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
