@@ -114,17 +114,212 @@ const ART = (() => {
     c.restore();
   }
 
+  /* ---------- 随机乘客外观 ---------- */
+  const SKIN_TONES = ['#ffd9b8', '#f5c9a0', '#e8b88a', '#c98d5e', '#8d5a3b'];
+  const HAIR_COLS = ['#2e2e40', '#3a3a46', '#5a4a3a', '#8a5a2b', '#a9744f', '#c9a227', '#ff9eb5', '#5aa7e8', '#6cbf4a', '#8a6fc9'];
+  const CLOTH_COLS = [
+    { m: '#ff8a5c', d: '#e0603a' }, { m: '#4dd9c0', d: '#2bb39c' }, { m: '#ffd23e', d: '#e8a020' }, { m: '#5aa7e8', d: '#3d7fc0' },
+    { m: '#8a6fc9', d: '#6a4fa9' }, { m: '#6cbf4a', d: '#4a9a30' }, { m: '#ff9eb5', d: '#e07a95' }, { m: '#ff9f43', d: '#e07a1f' },
+    { m: '#c0e84a', d: '#9ac020' }, { m: '#ff5a4e', d: '#d63a30' }, { m: '#4a6fa5', d: '#3a5a8c' }, { m: '#b585e0', d: '#9565c0' },
+    { m: '#a9744f', d: '#8a5a3b' }, { m: '#3e4a6b', d: '#2e3a5b' }, { m: '#fff3c9', d: '#e8d8a0' }, { m: '#e86a8a', d: '#c84a6a' },
+    { m: '#4ac9e8', d: '#2aa9c8' }, { m: '#8a9a4a', d: '#6a7a2a' }, { m: '#e84a9a', d: '#c82a7a' }, { m: '#7a8a9a', d: '#5a6a7a' },
+  ];
+  function seededRng(seed) {
+    let a = seed >>> 0;
+    return function () { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+  }
+  // 性别 / 7 年龄段 / 7 身高 / 7 发型 / 7 胖瘦 / 7 肌肉 / 20 款式 / 20 颜色，随机搭配
+  function makeLook(type, rng) {
+    const R = rng || Math.random;
+    const ri = (a, b) => a + Math.floor(R() * (b - a + 1));
+    const pk = a => a[Math.floor(R() * a.length)];
+    let g = R() < 0.5 ? 0 : 1;
+    let age = ri(0, 6);
+    if (type === 'granny') { g = 1; age = ri(5, 6); }
+    else if (type === 'student') age = ri(0, 2);
+    else if (type === 'veteran') age = ri(4, 6);
+    else if (type === 'master') age = ri(3, 5);
+    let hgt = ri(0, 6);
+    if (age === 0) hgt = ri(0, 2); else if (age === 1) hgt = ri(1, 4);
+    if (type === 'strongman') hgt = ri(4, 6);
+    if (type === 'master') hgt = Math.max(hgt, ri(3, 6));
+    const hair = ri(0, 6), fat = ri(0, 6);
+    let mus = ri(0, 6);
+    if (type === 'strongman' || type === 'fitness') mus = ri(4, 6);
+    if (type === 'granny') mus = ri(0, 2);
+    const cs = ri(0, 19), cc = ri(0, 19);
+    const skin = pk(SKIN_TONES);
+    let hairCol;
+    if (age >= 5) hairCol = pk(['#cfcfe0', '#e8e8f0', '#b8b8c8']);
+    else if (age >= 4) hairCol = pk(['#5a5a68', '#8a8a96', '#3a3a46', '#5a4a3a']);
+    else hairCol = pk(HAIR_COLS);
+    const glasses = (type === 'granny' || type === 'veteran') ? true : R() < (age >= 4 ? 0.5 : 0.22);
+    const shades = type === 'master' ? true : R() < 0.07;
+    const mustache = g === 0 && age >= 4 && R() < 0.45 ? hairCol : null;
+    return {
+      g, age, hgt, hair, fat, mus, cs, cc, skin, hairCol, glasses, shades, mustache,
+      wrinkles: age >= 5, blush: age <= 1,
+      bag: (type === 'student' || type === 'granny' || type === 'commuter') ? true : R() < 0.3,
+      bagCol: pk(['#6cbf4a', '#ff8a5c', '#5aa7e8', '#ffd23e', '#8a6fc9', '#ff9eb5']),
+      earrings: g === 1 && R() < 0.35,
+      hat: type === 'worker' ? 'helmet' : null,
+      band: type === 'fitness' ? '#ff5a4e' : null,
+      chain: type === 'master' ? '#fff3c9' : null,
+      pants: pk(['#3a3a46', '#4a6fa5', '#5a4a3a', '#3e3350', '#5a5a68', '#8a5a3b', '#2e3a5b']),
+      shoe: R() < 0.3 ? '#fff' : '#3a3a46',
+    };
+  }
+  const _dlCache = {};
+  function defaultLook(type) {
+    if (_dlCache[type]) return _dlCache[type];
+    let h = 0; for (const ch of type) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+    return (_dlCache[type] = makeLook(type, seededRng(h + 7)));
+  }
+  function drawHair(c, L) {
+    const hc = L.hairCol;
+    if (L.hat === 'helmet') {
+      c.beginPath(); c.arc(0, -2, 25, Math.PI * 0.9, Math.PI * 2.1); c.closePath(); c.fillStyle = hc; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
+      c.beginPath(); c.arc(0, -6, 26, Math.PI * 0.95, Math.PI * 2.05); c.closePath(); c.fillStyle = '#ffd23e'; c.fill(); c.lineWidth = 3.5; c.stroke();
+      rr(c, -30, -12, 60, 7, 3); c.fillStyle = '#e8a020'; c.fill(); c.stroke();
+      line(c, [[0, -30], [0, -12]], 3, '#e8a020');
+      return;
+    }
+    const s = L.hair;
+    if (s === 5) {
+      c.globalAlpha *= 0.35; ell(c, -8, -12, 7, 4, '#fff', 0); c.globalAlpha /= 0.35;
+      if (L.age < 5) {
+        c.lineWidth = 5; c.strokeStyle = hc;
+        c.beginPath(); c.arc(0, -2, 25, Math.PI * 0.72, Math.PI * 0.95); c.stroke();
+        c.beginPath(); c.arc(0, -2, 25, Math.PI * 2.05, Math.PI * 2.28); c.stroke();
+      }
+    } else if (s === 1) {
+      rr(c, -28, -6, 13, 48, 6); c.fillStyle = hc; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
+      rr(c, 15, -6, 13, 48, 6); c.fillStyle = hc; c.fill(); c.stroke();
+      c.beginPath(); c.arc(0, -4, 25, Math.PI * 0.9, Math.PI * 2.1); c.closePath(); c.fillStyle = hc; c.fill(); c.lineWidth = 3.5; c.stroke();
+    } else if (s === 2) {
+      c.beginPath(); c.arc(0, -4, 25, Math.PI * 0.92, Math.PI * 2.08); c.closePath(); c.fillStyle = hc; c.fill(); c.lineWidth = 3.5; c.stroke();
+      circ(c, 20, -20, 7, hc, 3.5);
+      c.lineWidth = 8; c.strokeStyle = hc; c.beginPath(); c.moveTo(24, -18); c.quadraticCurveTo(35, 0, 26, 18); c.stroke();
+      c.lineWidth = 2.5; c.strokeStyle = INK; c.beginPath(); c.moveTo(24, -18); c.quadraticCurveTo(35, 0, 26, 18); c.stroke();
+    } else if (s === 3) {
+      c.beginPath(); c.arc(0, -4, 25, Math.PI * 0.9, Math.PI * 2.1); c.closePath(); c.fillStyle = hc; c.fill(); c.lineWidth = 3.5; c.stroke();
+      circ(c, 0, -28, 9, hc, 3.5);
+    } else if (s === 4) {
+      for (const [dx, dy, r] of [[-18, -14, 9], [-8, -22, 10], [4, -24, 10], [16, -18, 9], [22, -6, 8], [-22, -4, 8]]) circ(c, dx, dy, r, hc, 3);
+      c.beginPath(); c.arc(0, -2, 24, Math.PI * 0.95, Math.PI * 2.05); c.closePath(); c.fillStyle = hc; c.fill(); c.lineWidth = 3; c.stroke();
+    } else if (s === 6) {
+      c.beginPath(); c.arc(0, -3, 25, Math.PI * 0.95, Math.PI * 2.05); c.closePath(); c.fillStyle = hc; c.fill(); c.lineWidth = 3.5; c.stroke();
+      c.beginPath(); c.moveTo(-18, -18); c.lineTo(-12, -34); c.lineTo(-6, -20); c.lineTo(0, -36); c.lineTo(6, -20); c.lineTo(12, -32); c.lineTo(18, -18); c.closePath();
+      c.fillStyle = hc; c.fill(); c.lineWidth = 3; c.stroke();
+    } else {
+      c.beginPath(); c.arc(0, -4, 25, Math.PI * 0.92, Math.PI * 2.08); c.closePath(); c.fillStyle = hc; c.fill(); c.lineWidth = 3.5; c.stroke();
+      line(c, [[-4, -26], [6, -28]], 2.5, hc);
+    }
+    if (L.band) line(c, [[-24, -8], [24, -8]], 6, L.band);
+  }
+  function drawCloth(c, L, bodyY, bodyH, half) {
+    const col = CLOTH_COLS[L.cc], m = col.m, d = col.d, w = half * 2, bot = bodyY + bodyH, light = '#fffdf4';
+    switch (L.cs) {
+      case 0: line(c, [[-half + 6, bodyY + 6], [half - 6, bodyY + 6]], 3, d); break;
+      case 1:
+        line(c, [[0, bodyY + 2], [0, bot - 4]], 2.5, d);
+        for (let i = 0; i < 3; i++) circ(c, 0, bodyY + 10 + i * 10, 2, light, 0);
+        c.beginPath(); c.moveTo(-8, bodyY + 2); c.lineTo(0, bodyY + 10); c.lineTo(8, bodyY + 2); c.lineWidth = 3; c.strokeStyle = d; c.stroke(); break;
+      case 2:
+        rr(c, -half + 4, bot - 16, w - 8, 12, 4); c.fillStyle = d; c.fill(); c.lineWidth = 2.5; c.stroke();
+        line(c, [[-4, bodyY + 4], [-4, bodyY + 14]], 2, light); line(c, [[4, bodyY + 4], [4, bodyY + 14]], 2, light);
+        c.beginPath(); c.arc(0, bodyY + 2, 12, Math.PI * 1.1, Math.PI * 1.9); c.lineWidth = 4; c.strokeStyle = d; c.stroke(); break;
+      case 3:
+        c.beginPath(); c.moveTo(-9, bodyY + 2); c.lineTo(0, bodyY + 16); c.lineTo(9, bodyY + 2); c.closePath(); c.fillStyle = light; c.fill(); c.lineWidth = 2.5; c.stroke();
+        c.beginPath(); c.moveTo(0, bodyY + 6); c.lineTo(-4, bodyY + 14); c.lineTo(0, bodyY + 28); c.lineTo(4, bodyY + 14); c.closePath(); c.fillStyle = '#ff5a4e'; c.fill(); c.stroke();
+        line(c, [[-half, bodyY + 4], [-9, bodyY + 12]], 3, d); line(c, [[half, bodyY + 4], [9, bodyY + 12]], 3, d); break;
+      case 4:
+        rr(c, -half + 5, bodyY + 3, w - 10, bodyH - 6, 8); c.fillStyle = light; c.fill(); c.lineWidth = 2.5; c.stroke();
+        c.beginPath(); c.moveTo(-half + 5, bodyY + 3); c.lineTo(0, bodyY + 18); c.lineTo(half - 5, bodyY + 3); c.lineWidth = 3; c.strokeStyle = d; c.stroke();
+        circ(c, 0, bodyY + 24, 2, d, 0); circ(c, 0, bodyY + 32, 2, d, 0); break;
+      case 5:
+        for (let i = 0; i < 3; i++) line(c, [[-half + 4, bot - 6 - i * 4], [half - 4, bot - 6 - i * 4]], 1.5, d);
+        rr(c, -9, bodyY - 2, 18, 8, 4); c.fillStyle = d; c.fill(); c.lineWidth = 2.5; c.stroke(); break;
+      case 6: for (let i = 0; i < 3; i++) line(c, [[-half + 3, bodyY + 12 + i * 11], [half - 3, bodyY + 12 + i * 11]], 4, light); break;
+      case 7:
+        c.beginPath(); c.moveTo(-7, bodyY + 2); c.lineTo(0, bodyY + 8); c.lineTo(7, bodyY + 2); c.lineWidth = 3; c.strokeStyle = d; c.stroke();
+        line(c, [[0, bodyY + 6], [0, bodyY + 14]], 2.5, d); circ(c, 0, bodyY + 10, 1.8, light, 0); break;
+      case 8:
+        c.beginPath(); c.moveTo(-half + 2, bot - 6); c.lineTo(-half - 8, bot + 16); c.lineTo(half + 8, bot + 16); c.lineTo(half - 2, bot - 6); c.closePath();
+        c.fillStyle = m; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
+        line(c, [[-half + 4, bodyY + 16], [half - 4, bodyY + 16]], 3, d);
+        line(c, [[-half + 6, bodyY + 2], [-half + 6, bodyY - 4]], 4, m); line(c, [[half - 6, bodyY + 2], [half - 6, bodyY - 4]], 4, m); break;
+      case 9:
+        c.beginPath(); c.moveTo(-half + 2, bot - 8); c.lineTo(-half - 6, bot + 14); c.lineTo(half + 6, bot + 14); c.lineTo(half - 2, bot - 8); c.closePath();
+        c.fillStyle = d; c.fill(); c.lineWidth = 3.5; c.stroke();
+        for (let i = -1; i <= 1; i++) line(c, [[i * 8, bot - 6], [i * 10, bot + 12]], 2, m); break;
+      case 10:
+        line(c, [[-half + 6, bodyY + 2], [-half + 8, bodyY - 6]], 5, d); line(c, [[half - 6, bodyY + 2], [half - 8, bodyY - 6]], 5, d);
+        rr(c, -half + 6, bodyY + 8, w - 12, bodyH - 12, 5); c.fillStyle = d; c.fill(); c.lineWidth = 2.5; c.stroke();
+        rr(c, -7, bodyY + 16, 14, 10, 3); c.fillStyle = m; c.fill(); c.stroke();
+        circ(c, -half + 7, bodyY + 9, 2.5, '#ffd23e', 0); circ(c, half - 7, bodyY + 9, 2.5, '#ffd23e', 0); break;
+      case 11:
+        line(c, [[-half + 7, bodyY + 2], [-half + 9, bodyY - 5]], 4, m); line(c, [[half - 7, bodyY + 2], [half - 9, bodyY - 5]], 4, m);
+        c.beginPath(); c.arc(-half + 2, bodyY + 10, 7, Math.PI * 1.5, Math.PI * 0.5); c.lineWidth = 3; c.strokeStyle = d; c.stroke();
+        c.beginPath(); c.arc(half - 2, bodyY + 10, 7, Math.PI * 0.5, Math.PI * 1.5); c.stroke(); break;
+      case 12:
+        for (let i = 0; i < 3; i++) line(c, [[-half + 2, bodyY + 12 + i * 11], [half - 2, bodyY + 12 + i * 11]], 3, d);
+        rr(c, -10, bodyY - 2, 20, 8, 4); c.fillStyle = d; c.fill(); c.lineWidth = 2.5; c.stroke(); break;
+      case 13:
+        rr(c, -half - 2, bodyY, w + 4, bodyH + 14, 10); c.fillStyle = m; c.fill(); c.lineWidth = 3.5; c.stroke();
+        line(c, [[-half - 2, bodyY + 24], [half + 2, bodyY + 24]], 4, d); rr(c, -4, bodyY + 21, 8, 6, 2); c.fillStyle = '#ffd23e'; c.fill(); c.lineWidth = 2; c.stroke();
+        line(c, [[-8, bodyY + 2], [0, bodyY + 12]], 3, d); line(c, [[8, bodyY + 2], [0, bodyY + 12]], 3, d); break;
+      case 14:
+        line(c, [[-half + 2, bodyY + 6], [-half + 10, bodyY + 2]], 4, d); line(c, [[half - 2, bodyY + 6], [half - 10, bodyY + 2]], 4, d);
+        c.font = 'bold 20px sans-serif'; c.fillStyle = light; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(String(L.cc % 9 + 1), 0, bodyY + 24); break;
+      case 15:
+        c.beginPath(); c.moveTo(-half + 2, bodyY + 2); c.lineTo(-half + 6, bodyY + 16); c.lineTo(0, bodyY + 8); c.lineTo(half - 6, bodyY + 16); c.lineTo(half - 2, bodyY + 2); c.closePath();
+        c.fillStyle = d; c.fill(); c.lineWidth = 2.5; c.stroke();
+        line(c, [[-half + 4, bodyY + 6], [half - 4, bodyY + 6]], 2, light);
+        c.beginPath(); c.moveTo(0, bodyY + 10); c.lineTo(-6, bodyY + 16); c.lineTo(0, bodyY + 14); c.lineTo(6, bodyY + 16); c.closePath(); c.fillStyle = '#ff5a4e'; c.fill(); c.stroke(); break;
+      case 16:
+        rr(c, -half + 6, bodyY + 12, w - 12, bodyH - 12, 5); c.fillStyle = light; c.fill(); c.lineWidth = 2.5; c.stroke();
+        line(c, [[-half + 8, bodyY + 12], [-6, bodyY + 2]], 3, light); line(c, [[half - 8, bodyY + 12], [6, bodyY + 2]], 3, light);
+        rr(c, -8, bodyY + 24, 16, 10, 3); c.fillStyle = d; c.fill(); c.stroke(); break;
+      case 17:
+        line(c, [[-half / 2, bodyY + 2], [-half / 2, bot - 2]], 3, d); line(c, [[half / 2, bodyY + 2], [half / 2, bot - 2]], 3, d);
+        line(c, [[-half + 2, bodyY + 16], [half - 2, bodyY + 16]], 3, d); line(c, [[-half + 2, bodyY + 30], [half - 2, bodyY + 30]], 3, d); break;
+      case 18:
+        rr(c, -half - 2, bodyY, w + 4, bodyH + 10, 9); c.fillStyle = light; c.fill(); c.lineWidth = 3.5; c.stroke();
+        line(c, [[0, bodyY + 2], [0, bot + 6]], 2.5, '#cfcfe0');
+        line(c, [[-8, bodyY + 2], [0, bodyY + 12]], 3, '#cfcfe0'); line(c, [[8, bodyY + 2], [0, bodyY + 12]], 3, '#cfcfe0');
+        line(c, [[-half + 6, bodyY + 18], [-half + 12, bodyY + 18]], 3, '#ff5a4e'); line(c, [[-half + 9, bodyY + 15], [-half + 9, bodyY + 21]], 3, '#ff5a4e'); break;
+      case 19:
+        line(c, [[-half + 6, bodyY + 4], [half - 8, bot - 6]], 3, light); circ(c, half - 8, bot - 6, 2.5, '#b8c4cc', 0);
+        c.beginPath(); c.moveTo(-9, bodyY + 2); c.lineTo(-3, bodyY + 8); c.lineTo(3, bodyY + 2); c.lineWidth = 3; c.strokeStyle = d; c.stroke(); break;
+    }
+    if (L.chain) {
+      c.beginPath(); c.moveTo(-10, bodyY + 6); c.quadraticCurveTo(0, bodyY + 16, 10, bodyY + 6); c.lineWidth = 3.5; c.strokeStyle = L.chain; c.stroke();
+      circ(c, 0, bodyY + 14, 4, L.chain, 2);
+    }
+  }
+
   /* ---------- 乘客 ---------- */
   function person(c, type, t, o = {}) {
+    const isPlayer = type === 'player';
+    const look = isPlayer ? null : (o.look || defaultLook(type));
     const col = TYPE_COL[type] || P.commuter;
     const pose = o.pose || 'stand';
     const dir = o.dir || 1;
-    const sc = type === 'strongman' ? 1.32 : type === 'master' ? 1.14 : type === 'granny' ? 0.92 : type === 'fitness' ? 1.08 : 1;
+    const sc = isPlayer ? 1 : (0.8 + look.hgt * 0.07);
     const seed = o.seed || 0;
     c.save();
     c.scale(sc * (o.flip ? -1 : 1), sc);
     c.lineJoin = 'round'; c.lineCap = 'round';
-    const skin = type === 'strongman' ? '#e8b88a' : type === 'master' ? '#f5c9a0' : P.skin;
+    const skin = isPlayer ? P.skin : look.skin;
+    const cloth = isPlayer ? P.player : CLOTH_COLS[look.cc];
+    const shirt = isPlayer ? P.player.shirt : cloth.m;
+    const half = isPlayer ? 21 : (17 + look.fat * 2);
+    const armW = isPlayer ? 8 : (6 + look.mus * 1.5);
+    const legW = isPlayer ? 9 : (8 + look.fat * 0.5 + look.mus * 0.3);
+    const pants = isPlayer ? P.player.pants : look.pants;
+    const shoe = isPlayer ? '#fff' : look.shoe;
+    const sleeve = isPlayer ? shirt : (look.cs === 8 || look.cs === 11) ? skin : look.cs === 4 ? '#fffdf4' : shirt;
     const run = pose === 'run';
     const push = pose === 'push';
     const sit = pose === 'sit';
@@ -138,107 +333,79 @@ const ART = (() => {
     if (push) { c.rotate(dir * 0.16); c.translate(dir * Math.sin(t * 26) * 1.2, 0); }
     else if (run || exit) c.rotate(dir * 0.1);
     else if (sad) c.rotate(-0.04);
-    const hipY = sit ? -34 : -34;
+    const hipY = -34;
     const bodyY = sit ? -72 : -76;
+    const bodyH = sit ? 40 : 46;
     const headY = sit ? -88 : -100;
+    const ax = half - 6;
     // 腿
-    const pants = col.pants;
     if (sit) {
-      line(c, [[-9, hipY], [-12, -16], [-12, -2]], 9, pants);
-      line(c, [[9, hipY], [12, -16], [12, -2]], 9, pants);
-      ell(c, -13, -1, 9, 4.5, type === 'player' ? '#fff' : '#3a3a46', 3);
-      ell(c, 13, -1, 9, 4.5, type === 'player' ? '#fff' : '#3a3a46', 3);
+      line(c, [[-9, hipY], [-12, -16], [-12, -2]], legW, pants);
+      line(c, [[9, hipY], [12, -16], [12, -2]], legW, pants);
+      ell(c, -13, -1, 9, 4.5, shoe, 3);
+      ell(c, 13, -1, 9, 4.5, shoe, 3);
     } else if (push) {
-      line(c, [[-9, hipY], [-16 - dir * 6, 0]], 9, pants);
-      line(c, [[9, hipY], [14 - dir * 2, 0]], 9, pants);
-      ell(c, -17 - dir * 6, 0, 9, 4.5, '#3a3a46', 3);
-      ell(c, 15 - dir * 2, 0, 9, 4.5, '#3a3a46', 3);
+      line(c, [[-9, hipY], [-16 - dir * 6, 0]], legW, pants);
+      line(c, [[9, hipY], [14 - dir * 2, 0]], legW, pants);
+      ell(c, -17 - dir * 6, 0, 9, 4.5, shoe, 3);
+      ell(c, 15 - dir * 2, 0, 9, 4.5, shoe, 3);
     } else {
       const leg = walk * (run ? 12 : 5);
-      line(c, [[-8, hipY], [-8 + leg, 0]], 9, pants);
-      line(c, [[8, hipY], [8 - leg, 0]], 9, pants);
-      ell(c, -8 + leg, 0, 9, 4.5, type === 'player' ? '#fff' : '#3a3a46', 3);
-      ell(c, 8 - leg, 0, 9, 4.5, type === 'player' ? '#fff' : '#3a3a46', 3);
+      line(c, [[-8, hipY], [-8 + leg, 0]], legW, pants);
+      line(c, [[8, hipY], [8 - leg, 0]], legW, pants);
+      ell(c, -8 + leg, 0, 9, 4.5, shoe, 3);
+      ell(c, 8 - leg, 0, 9, 4.5, shoe, 3);
     }
     // 背包（身后）
-    if (type === 'player' || type === 'student') {
-      rr(c, -26, bodyY + 4, 14, 30, 6); c.fillStyle = col.bag; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
+    if (isPlayer || (look && look.bag && type !== 'granny')) {
+      const bc = isPlayer ? col.bag : look.bagCol;
+      rr(c, -half - 12, bodyY + 4, 14, 30, 6); c.fillStyle = bc; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
     }
     // 身体
-    rr(c, -21, bodyY, 42, sit ? 40 : 46, 13);
-    c.fillStyle = col.shirt; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
-    if (type === 'player') {
+    rr(c, -half, bodyY, half * 2, bodyH, 13);
+    c.fillStyle = shirt; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
+    if (isPlayer) {
       line(c, [[-12, bodyY + 26], [12, bodyY + 26]], 3, col.dark);
       rr(c, -10, bodyY + 28, 20, 12, 5); c.fillStyle = col.dark; c.fill();
       line(c, [[-10, bodyY + 2], [-10, bodyY + 18]], 3.5, col.bag);
       line(c, [[10, bodyY + 2], [10, bodyY + 18]], 3.5, col.bag);
-    } else if (type === 'worker') {
-      line(c, [[0, bodyY + 2], [0, bodyY + 24]], 3, col.dark);
-      c.beginPath(); c.moveTo(0, bodyY + 4); c.lineTo(-5, bodyY + 12); c.lineTo(0, bodyY + 26); c.lineTo(5, bodyY + 12); c.closePath();
-      c.fillStyle = col.tie; c.fill(); c.lineWidth = 2.5; c.stroke();
-      line(c, [[-21, bodyY + 10], [-12, bodyY + 16]], 3, col.dark);
-      line(c, [[21, bodyY + 10], [12, bodyY + 16]], 3, col.dark);
-    } else if (type === 'student') {
-      line(c, [[-21, bodyY + 16], [21, bodyY + 16]], 4, '#fff');
-      line(c, [[-21, bodyY + 24], [21, bodyY + 24]], 4, col.dark);
-    } else if (type === 'fitness') {
-      line(c, [[-12, bodyY], [-12, bodyY + 8]], 5, skin);
-      line(c, [[12, bodyY], [12, bodyY + 8]], 5, skin);
-      line(c, [[-8, bodyY + 20], [8, bodyY + 20]], 3, col.dark);
-    } else if (type === 'veteran') {
-      line(c, [[0, bodyY + 2], [0, bodyY + 30]], 3, col.dark);
-      line(c, [[-21, bodyY + 8], [-8, bodyY + 14]], 3, col.dark);
-      line(c, [[21, bodyY + 8], [8, bodyY + 14]], 3, col.dark);
-      circ(c, 0, bodyY + 18, 2.5, '#ffd23e', 0); circ(c, 0, bodyY + 26, 2.5, '#ffd23e', 0);
-    } else if (type === 'strongman') {
-      line(c, [[-21, bodyY + 12], [21, bodyY + 12]], 3, col.dark);
-      rr(c, -21, bodyY + 32, 42, 8, 3); c.fillStyle = '#3a3a46'; c.fill(); c.lineWidth = 3; c.stroke();
-      circ(c, 0, bodyY + 36, 4, '#ffd23e', 2);
-    } else if (type === 'master') {
-      line(c, [[-14, bodyY], [-14, bodyY + 40]], 4, '#fff');
-      line(c, [[14, bodyY], [14, bodyY + 40]], 4, '#fff');
-      c.beginPath(); c.moveTo(-10, bodyY + 6); c.quadraticCurveTo(0, bodyY + 16, 10, bodyY + 6);
-      c.lineWidth = 3.5; c.strokeStyle = col.chain; c.stroke();
-      circ(c, 0, bodyY + 14, 4, col.chain, 2);
-    } else if (type === 'granny') {
-      circ(c, -8, bodyY + 14, 2.5, col.dark, 0); circ(c, 6, bodyY + 22, 2.5, col.dark, 0); circ(c, -2, bodyY + 30, 2.5, col.dark, 0);
-      line(c, [[0, bodyY + 2], [0, bodyY + 36]], 2.5, col.dark);
+    } else {
+      drawCloth(c, look, bodyY, bodyH, half);
     }
     // 手臂
-    const armW = type === 'fitness' ? 12 : type === 'strongman' ? 14 : 8;
     const shY = bodyY + 8;
     if (push) {
-      line(c, [[-14, shY], [dir * 26, shY + 6]], armW, col.shirt);
-      line(c, [[14, shY], [dir * 30, shY + 14]], armW, col.shirt);
+      line(c, [[-ax, shY], [dir * 26, shY + 6]], armW, sleeve);
+      line(c, [[ax, shY], [dir * 30, shY + 14]], armW, sleeve);
       circ(c, dir * 28, shY + 6, 6.5, skin, 3);
       circ(c, dir * 32, shY + 14, 6.5, skin, 3);
     } else if (happy) {
       const wv = Math.sin(t * 8) * 5;
-      line(c, [[-15, shY], [-26, shY - 26 + wv]], armW, col.shirt);
-      line(c, [[15, shY], [26, shY - 26 - wv]], armW, col.shirt);
+      line(c, [[-ax, shY], [-26, shY - 26 + wv]], armW, sleeve);
+      line(c, [[ax, shY], [26, shY - 26 - wv]], armW, sleeve);
       circ(c, -27, shY - 28 + wv, 6.5, skin, 3);
       circ(c, 27, shY - 28 - wv, 6.5, skin, 3);
     } else if (sit) {
-      line(c, [[-15, shY], [-18, shY + 22]], armW, col.shirt);
-      line(c, [[15, shY], [18, shY + 22]], armW, col.shirt);
+      line(c, [[-ax, shY], [-18, shY + 22]], armW, sleeve);
+      line(c, [[ax, shY], [18, shY + 22]], armW, sleeve);
       circ(c, -18, shY + 24, 6, skin, 3);
       circ(c, 18, shY + 24, 6, skin, 3);
     } else if (o.strap) {
-      line(c, [[-15, shY], [-20, shY + 24]], armW, col.shirt);
+      line(c, [[-ax, shY], [-20, shY + 24]], armW, sleeve);
       circ(c, -20, shY + 26, 6, skin, 3);
-      line(c, [[15, shY], [20, shY - 40]], armW, col.shirt);
+      line(c, [[ax, shY], [20, shY - 40]], armW, sleeve);
       circ(c, 20, shY - 42, 6, skin, 3);
     } else {
       const arm = walk * (run ? 8 : 3);
-      line(c, [[-15, shY], [-20 - arm, shY + 24]], armW, col.shirt);
-      line(c, [[15, shY], [20 + arm, shY + 24]], armW, col.shirt);
+      line(c, [[-ax, shY], [-20 - arm, shY + 24]], armW, sleeve);
+      line(c, [[ax, shY], [20 + arm, shY + 24]], armW, sleeve);
       circ(c, -21 - arm, shY + 26, 6, skin, 3);
       circ(c, 21 + arm, shY + 26, 6, skin, 3);
       if (type === 'worker' && !run) {
         rr(c, 14 + arm, shY + 26, 22, 16, 4); c.fillStyle = col.case; c.fill(); c.lineWidth = 3; c.strokeStyle = INK; c.stroke();
         line(c, [[20 + arm, shY + 26], [20 + arm, shY + 22], [30 + arm, shY + 22], [30 + arm, shY + 26]], 2.5, col.dark || INK);
       } else if (type === 'granny') {
-        rr(c, 14 + arm, shY + 24, 18, 20, 4); c.fillStyle = col.bag; c.fill(); c.lineWidth = 3; c.strokeStyle = INK; c.stroke();
+        rr(c, 14 + arm, shY + 24, 18, 20, 4); c.fillStyle = look.bagCol; c.fill(); c.lineWidth = 3; c.strokeStyle = INK; c.stroke();
         c.beginPath(); c.arc(23 + arm, shY + 24, 6, Math.PI, 0); c.lineWidth = 2.5; c.stroke();
         circ(c, 20 + arm, shY + 30, 2, '#ff5a4e', 0); circ(c, 27 + arm, shY + 34, 2, '#ffd23e', 0);
       } else if (type === 'veteran' && !run) {
@@ -252,47 +419,13 @@ const ART = (() => {
     c.save(); c.translate(sad ? -dir * 2 : 0, headY + (sad ? 4 : 0));
     if (sad) c.rotate(-0.08);
     circ(c, 0, 0, 25, skin, 4);
-    // 发型
-    if (type === 'player') {
+    if (isPlayer) {
       c.beginPath(); c.arc(0, -3, 25, Math.PI * 0.95, Math.PI * 2.05); c.closePath();
       c.fillStyle = col.cap; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
       rr(c, 8, -12, 22, 7, 3); c.fillStyle = col.cap; c.fill(); c.stroke();
       circ(c, 0, -26, 3.5, col.dark, 2);
-    } else if (type === 'student') {
-      c.beginPath(); c.arc(0, -3, 25, Math.PI * 0.95, Math.PI * 2.05); c.closePath();
-      c.fillStyle = col.cap; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
-      rr(c, -30, -12, 22, 7, 3); c.fillStyle = col.cap; c.fill(); c.stroke();
-    } else if (type === 'granny') {
-      c.beginPath(); c.arc(0, -4, 25, Math.PI * 0.9, Math.PI * 2.1); c.closePath();
-      c.fillStyle = col.hair; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
-      circ(c, 0, -28, 9, col.hair, 3.5);
-    } else if (type === 'strongman') {
-      c.globalAlpha *= 0.35; ell(c, -8, -12, 7, 4, '#fff', 0); c.globalAlpha /= 0.35;
-    } else if (type === 'veteran') {
-      c.beginPath(); c.arc(0, -5, 25, Math.PI * 0.95, Math.PI * 2.05); c.closePath();
-      c.fillStyle = col.cap; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
-      rr(c, -26, -9, 52, 6, 3); c.fillStyle = col.cap; c.fill(); c.stroke();
-    } else if (type === 'master') {
-      c.beginPath(); c.arc(0, -4, 25, Math.PI * 0.95, Math.PI * 2.05); c.closePath();
-      c.fillStyle = col.hair; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
-      c.save(); c.translate(0, -26);
-      c.beginPath(); c.moveTo(-15, 6); c.lineTo(-15, -6); c.lineTo(-7, 0); c.lineTo(0, -10); c.lineTo(7, 0); c.lineTo(15, -6); c.lineTo(15, 6); c.closePath();
-      c.fillStyle = col.crown; c.fill(); c.lineWidth = 3; c.strokeStyle = INK; c.stroke();
-      circ(c, 0, -10, 3, '#ff5a4e', 2);
-      c.restore();
-      star(c, 26, -18, 5, '#fff3c9', t * 2);
-    } else if (type === 'fitness') {
-      c.beginPath(); c.arc(0, -4, 25, Math.PI * 0.95, Math.PI * 2.05); c.closePath();
-      c.fillStyle = col.hair; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
-      line(c, [[-24, -8], [24, -8]], 6, col.band);
-    } else if (type === 'worker') {
-      c.beginPath(); c.arc(0, -4, 25, Math.PI * 0.92, Math.PI * 2.08); c.closePath();
-      c.fillStyle = col.hair; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
-      line(c, [[-8, -26], [4, -22]], 2.5, '#5a5a68');
     } else {
-      c.beginPath(); c.arc(0, -4, 25, Math.PI * 0.92, Math.PI * 2.08); c.closePath();
-      c.fillStyle = col.hair; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
-      line(c, [[-4, -26], [6, -28]], 2.5, col.hair);
+      drawHair(c, look);
     }
     // 脸
     const fo = { ex: 9, er: 5.5, look: o.look || 0 };
@@ -301,11 +434,23 @@ const ART = (() => {
     else if (sad) { fo.mouth = 'sad'; }
     else if (run) { fo.mouth = 'o'; fo.look = dir * 2; }
     else if (o.fidget) { fo.look = (o.lookDoor || 1) * 3; fo.mouth = 'smile'; }
-    if (type === 'master') fo.shades = true;
-    if (type === 'granny' || type === 'veteran') fo.glasses = true;
-    if (type === 'veteran') fo.mustache = '#8a8a96';
-    if (type === 'strongman') { fo.brow = true; fo.er = 4.5; }
+    if (look) {
+      if (look.shades) fo.shades = true; else if (look.glasses) fo.glasses = true;
+      if (look.mustache) fo.mustache = look.mustache;
+      if (look.age <= 1) fo.er = 6;
+    }
+    if (type === 'strongman') { fo.brow = true; fo.er = Math.min(fo.er, 4.5); }
     face(c, 0, 2, 0.82, fo);
+    if (look) {
+      if (look.wrinkles) {
+        c.globalAlpha *= 0.5;
+        line(c, [[-17, -1], [-13, 1]], 1.5, '#8a6a5a'); line(c, [[17, -1], [13, 1]], 1.5, '#8a6a5a');
+        line(c, [[-7, -15], [7, -15]], 1.5, '#8a6a5a');
+        c.globalAlpha /= 0.5;
+      }
+      if (look.g === 1 && !look.shades) { line(c, [[-14, -3], [-17, -6]], 2, INK); line(c, [[14, -3], [17, -6]], 2, INK); }
+      if (look.earrings) { circ(c, -24, 7, 2.5, '#ffd23e', 0); circ(c, 24, 7, 2.5, '#ffd23e', 0); }
+    }
     if (sad) sweat(c, 22, -14, t);
     if (push) { sweat(c, -20, -20, t); sweat(c, 24, -8, t + 1); }
     c.restore();
@@ -700,5 +845,5 @@ const ART = (() => {
     c.restore();
   }
 
-  return { INK, P, SEAT_COL, TYPE_COL, rr, ell, circ, line, face, star, heart, sweat, person, seat, carriage, aura, scanBeam, icon, portrait, mascot, cast, thumb, deco };
+  return { INK, P, SEAT_COL, TYPE_COL, CLOTH_COLS, rr, ell, circ, line, face, star, heart, sweat, makeLook, defaultLook, person, seat, carriage, aura, scanBeam, icon, portrait, mascot, cast, thumb, deco };
 })();

@@ -295,10 +295,17 @@ const AISLE_Y = 614;
 const cv = $('#game-canvas'), cx = cv.getContext('2d');
 let RS = 1;
 function fitCanvas() {
-  RS = Math.min(2, window.devicePixelRatio || 1);
-  cv.width = W * RS; cv.height = H * RS;
   const stage = $('#stage');
-  stage.style.fontSize = (stage.clientWidth / W * 16) + 'px';
+  if (!stage.clientWidth) return;
+  const scale = stage.clientWidth / W;
+  const rs = Math.min(2, Math.max(1, scale * (window.devicePixelRatio || 1)));
+  if (Math.abs(rs - RS) > 0.01) {
+    RS = rs;
+    cv.width = Math.round(W * RS); cv.height = Math.round(H * RS);
+  }
+  const fs = Math.max(scale * 16, 9);
+  stage.style.fontSize = fs + 'px';
+  stage.classList.toggle('compact', scale * 16 < 11);
 }
 let B = null;
 const tapPower = () => 5.5 + SV.upg.str * 1.5 + SV.upg.react * 0.4;
@@ -339,7 +346,7 @@ function startBattle(opt) {
   gIdx.forEach(i => { if (Math.random() < gChance || gCount > 1) B.seats[i].type = 'golden'; });
   // 初始乘客
   B.seats.forEach(s => {
-    if (Math.random() < 0.88) s.occ = { type: pick(line.pool.concat(['commuter', 'granny'])), seed: rnd(0, 6), alight: false, fidget: false };
+    if (Math.random() < 0.88) { const ot = pick(line.pool.concat(['commuter', 'granny'])); s.occ = { type: ot, seed: rnd(0, 6), alight: false, fidget: false, look: ART.makeLook(ot) }; }
   });
   $('#battle-tag').textContent = opt.mode === 'level' ? line.name : '无尽高峰 · 第 1 站';
   const stList = opt.mode === 'level' ? line.stations : ['∞'];
@@ -381,7 +388,7 @@ function startStation(first) {
     B.npcs.push({
       type, str: NPCS[type].str, run: NPCS[type].run * (0.9 + effLine.mul * 0.1),
       x: side ? 1200 : 80, state: 'wait', target: null, seatIdx: null,
-      dir: side ? -1 : 1, seed: rnd(0, 6), side, arrived: false,
+      dir: side ? -1 : 1, seed: rnd(0, 6), side, arrived: false, look: ART.makeLook(type),
     });
   }
   B.phase = 'arrive'; B.phaseT = 0;
@@ -477,7 +484,7 @@ function openDoors() {
   B.seats.forEach(s => {
     if (s.occ && s.occ.alight) {
       const doorX = s.x < 640 ? 140 : 1140;
-      B.exits.push({ type: s.occ.type, x: s.x, y: SIT_Y, dir: doorX > s.x ? 1 : -1, doorX, t: 0, seed: s.occ.seed });
+      B.exits.push({ type: s.occ.type, x: s.x, y: SIT_Y, dir: doorX > s.x ? 1 : -1, doorX, t: 0, seed: s.occ.seed, look: s.occ.look });
       s.occ = null; s.glow = 1;
     }
   });
@@ -558,7 +565,7 @@ function endContest(playerWin) {
   } else {
     B.player.state = 'sad'; B.player.x = s.x - 70; B.player.dir = 1;
     npc.state = 'sit'; npc.seatIdx = ct.seatIdx;
-    s.occ = { type: npc.type, seed: npc.seed };
+    s.occ = { type: npc.type, seed: npc.seed, look: npc.look };
     B.contestLost++;
     addText(s.x, SEAT_Y - 140, '被挤开了…', '#ff5a4e');
     AU.sfx('lose');
@@ -589,7 +596,7 @@ function playerSit(idx) {
 function npcSit(n, idx) {
   const s = B.seats[idx];
   n.state = 'sit'; n.seatIdx = idx; n.x = s.x;
-  s.occ = { type: n.type, seed: n.seed };
+  s.occ = { type: n.type, seed: n.seed, look: n.look };
   AU.sfx('sit');
 }
 function update(dt) {
@@ -864,13 +871,13 @@ function render() {
     if (!s.occ) return;
     cx.save(); cx.translate(s.x, SIT_Y);
     if (s.occ.type === 'player') ART.person(cx, 'player', B.t + s.occ.seed, { pose: 'sit', seed: s.occ.seed });
-    else ART.person(cx, s.occ.type, B.t + s.occ.seed, { pose: 'sit', seed: s.occ.seed, fidget: s.occ.fidget && B.phase === 'scan', lookDoor: s.x < 640 ? -1 : 1 });
+    else ART.person(cx, s.occ.type, B.t + s.occ.seed, { pose: 'sit', seed: s.occ.seed, fidget: s.occ.fidget && B.phase === 'scan', lookDoor: s.x < 640 ? -1 : 1, look: s.occ.look });
     cx.restore();
   });
   // 下车者
   B.exits.forEach(e => {
     cx.save(); cx.globalAlpha = 1 - (e.fade || 0); cx.translate(e.x, e.y);
-    ART.person(cx, e.type, B.t + e.seed, { pose: 'exit', dir: e.dir, flip: e.dir < 0, seed: e.seed });
+    ART.person(cx, e.type, B.t + e.seed, { pose: 'exit', dir: e.dir, flip: e.dir < 0, seed: e.seed, look: e.look });
     cx.restore();
   });
   // 站立 / 跑动 NPC
@@ -878,7 +885,7 @@ function render() {
     if (n.state === 'wait' || n.state === 'sit') return;
     cx.save(); cx.translate(n.x, AISLE_Y);
     const pose = n.state === 'run' ? 'run' : n.state === 'push' ? 'push' : 'sad';
-    ART.person(cx, n.type, B.t + n.seed, { pose, dir: n.dir, flip: n.dir < 0 && pose === 'run', seed: n.seed });
+    ART.person(cx, n.type, B.t + n.seed, { pose, dir: n.dir, flip: n.dir < 0 && pose === 'run', seed: n.seed, look: n.look });
     cx.restore();
     if (n.state === 'push' || n.state === 'run') {
       cx.font = 'bold 15px "ZCOOL KuaiLe","Microsoft YaHei",sans-serif';
@@ -911,8 +918,8 @@ function render() {
     ART.rr(cx, bx - 98, by, 196, 12, 6); cx.fillStyle = '#2e2e40'; cx.fill();
     ART.rr(cx, bx - 98, by, 196 * ct.pProg / 100, 12, 6); cx.fillStyle = '#ff8a5c'; cx.fill();
     ART.rr(cx, bx - 98, by + 18, 196, 12, 6); cx.fillStyle = '#2e2e40'; cx.fill();
-    const nc = ART.TYPE_COL[ct.npc.type] || ART.P.commuter;
-    ART.rr(cx, bx - 98, by + 18, 196 * ct.nProg / 100, 12, 6); cx.fillStyle = nc.shirt; cx.fill();
+    const nc = ct.npc.look ? ART.CLOTH_COLS[ct.npc.look.cc] : (ART.TYPE_COL[ct.npc.type] || ART.P.commuter);
+    ART.rr(cx, bx - 98, by + 18, 196 * ct.nProg / 100, 12, 6); cx.fillStyle = nc.m || nc.shirt; cx.fill();
     // 计时
     cx.textAlign = 'center'; cx.fillStyle = ct.time < 2 ? '#ff5a4e' : '#7ce8d4';
     cx.fillText(ct.time.toFixed(1) + 's', bx, by - 8);
@@ -978,6 +985,7 @@ document.addEventListener('keydown', e => {
     if (B.contest) doTap();
     else { B.paused = !B.paused; $('#overlay-pause').classList.toggle('hidden', !B.paused); }
   } else if (e.key === 'Escape') { B.paused = false; $('#overlay-pause').classList.add('hidden'); }
+  else if (e.key === 'f' || e.key === 'F') { toggleFullscreen(); }
 });
 
 /* ---------- 全局 UI ---------- */
@@ -994,7 +1002,35 @@ $('#btn-ach').onclick = () => { AU.init(); AU.sfx('click'); show('ach'); };
 $('#btn-help').onclick = () => { AU.init(); AU.sfx('click'); $('#modal-help').classList.remove('hidden'); };
 $('#btn-help-close').onclick = () => { AU.sfx('click'); $('#modal-help').classList.add('hidden'); };
 document.addEventListener('pointerdown', () => AU.init(), { once: true });
-window.addEventListener('resize', () => { if (screen === 'battle') fitCanvas(); });
+function onViewport() {
+  if (screen === 'battle') fitCanvas();
+  if (window.innerWidth > window.innerHeight) $('#rotate-hint').classList.add('hidden');
+}
+window.addEventListener('resize', onViewport);
+window.addEventListener('orientationchange', onViewport);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', onViewport);
+if (window.ResizeObserver) new ResizeObserver(onViewport).observe($('#stage'));
+
+/* ---------- 全屏 ---------- */
+const FS_IN = '<svg viewBox="0 0 24 24"><path d="M4 9 V4 h5 M20 9 V4 h-5 M4 15 v5 h5 M20 15 v5 h-5" fill="none" stroke="#33323e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const FS_OUT = '<svg viewBox="0 0 24 24"><path d="M9 4 v5 H4 M15 4 v5 h5 M9 20 v-5 H4 M15 20 v-5 h5" fill="none" stroke="#33323e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+function fsEl() { return document.fullscreenElement || document.webkitFullscreenElement; }
+function fsIcon() {
+  const on = !!fsEl();
+  $$('[data-fullscreen]').forEach(b => { b.innerHTML = on ? FS_OUT : FS_IN; b.title = on ? '退出全屏 (F)' : '全屏 (F)'; });
+}
+function toggleFullscreen() {
+  if (fsEl()) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+  if (navigator.userActivation && !navigator.userActivation.isActive) { toast('全屏需要真实点击触发'); return; }
+  const el = $('#app');
+  const req = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (!req) { toast('当前浏览器不支持全屏，画面已自适应铺满窗口'); return; }
+  const p = req.call(el, { navigationUI: 'hide' });
+  if (p && p.catch) p.catch(() => toast('浏览器拒绝了全屏请求'));
+}
+$$('[data-fullscreen]').forEach(b => b.onclick = () => { AU.init(); AU.sfx('click'); toggleFullscreen(); });
+document.addEventListener('fullscreenchange', () => { fsIcon(); onViewport(); });
+document.addEventListener('webkitfullscreenchange', () => { fsIcon(); onViewport(); });
 
 /* ---------- 主循环 ---------- */
 let lastT = performance.now();
@@ -1017,6 +1053,7 @@ window.__SR = { get B() { return B; }, update, render, startBattle, show, SV, do
 
 /* ---------- 启动 ---------- */
 muteIcon();
+fsIcon();
 $$('canvas[data-icon]').forEach(c => ART.icon(c, c.dataset.icon));
 let prog = 0;
 const loadTimer = setInterval(() => {

@@ -65,9 +65,9 @@ canvas { display: block; }
 }
 .coin-pill .ic { width: 1.4em; height: 1.4em; }
 .topbar {
-  position: absolute; top: 0; left: 0; right: 0; z-index: 5;
+  position: absolute; top: max(.6em, env(safe-area-inset-top)); left: max(.8em, env(safe-area-inset-left)); right: max(.8em, env(safe-area-inset-right)); z-index: 5;
   display: flex; align-items: center; gap: .8em;
-  padding: 1em 1.4em; font-size: clamp(12px, 2vmin, 18px);
+  padding: .6em .6em; font-size: clamp(12px, 2vmin, 18px);
 }
 .topbar .coin-pill { margin-left: auto; }
 .back-btn { margin-right: .2em; }
@@ -86,7 +86,7 @@ canvas { display: block; }
   padding: 1.6em 2.2em; text-align: center;
   display: flex; flex-direction: column; gap: .7em; align-items: center;
   animation: pop-in .3s cubic-bezier(.34, 1.56, .64, 1);
-  max-width: min(92vw, 34em); max-height: 88vh; overflow-y: auto;
+  max-width: min(92%, 34em); max-height: 92%; overflow-y: auto;
 }
 .panel h2 { font-size: 1.8em; }
 @keyframes pop-in { from { transform: scale(.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
@@ -272,6 +272,7 @@ canvas { display: block; }
 #stage {
   position: relative;
   width: min(100vw, calc(100vh * 16 / 9));
+  width: min(100vw, calc(100dvh * 16 / 9));
   aspect-ratio: 16 / 9;
   font-size: 16px;
 }
@@ -279,9 +280,24 @@ canvas { display: block; }
 #hud { position: absolute; inset: 0; pointer-events: none; z-index: 10; }
 #hud > div { position: absolute; display: flex; align-items: center; gap: .6em; }
 #hud button, #hud .scan-btn { pointer-events: auto; }
-.hud-left { top: .7em; left: .8em; }
+.hud-left { top: .7em; left: max(.8em, env(safe-area-inset-left)); }
 .hud-mid { top: .7em; left: 50%; transform: translateX(-50%); flex-direction: column; gap: .25em; }
-.hud-right { top: .7em; right: .8em; }
+.hud-right { top: .7em; right: max(.8em, env(safe-area-inset-right)); }
+.open-short { display: none; }
+/* 小舞台（窄屏 / 手机）：HUD 紧凑化，保证可点可读、互不遮挡 */
+#stage.compact #hud > div { gap: .4em; }
+#stage.compact .hud-mid { top: 4.2em; }
+#stage.compact .station-bar { width: 16em; }
+#stage.compact .scan-label { display: none; }
+#stage.compact .open-full { display: none; }
+#stage.compact .open-short { display: inline; }
+#stage.compact .open-btn { padding: .4em .7em; }
+#stage.compact .hearts { font-size: 1em; }
+#stage.compact .level-tag { font-size: .9em; padding: .15em .7em; }
+#stage.compact #phase-hint { left: .8em; transform: none; max-width: calc(100% - 9.5em); bottom: .5em; font-size: .85em; text-align: left; }
+#stage.compact #tap-btn { width: 6.4em; height: 6.4em; right: 3%; bottom: 12%; }
+#stage.compact #tap-btn .tap-word { font-size: 2.2em; }
+#stage.compact #banner { font-size: 2.2em; }
 .score-pill, .seat-pill {
   display: inline-flex; align-items: center; gap: .35em;
   background: rgba(255, 253, 244, .92); border: 3px solid var(--ink); border-radius: 2em;
@@ -363,7 +379,7 @@ canvas { display: block; }
 #tap-ring { border: 5px solid var(--gold); box-shadow: 0 0 1em rgba(255, 210, 62, .8); }
 
 /* ---------- 结算 ---------- */
-.result-panel { min-width: min(88vw, 26em); }
+.result-panel { min-width: min(92%, 26em); }
 .stars { display: flex; gap: .3em; font-size: 3em; }
 .stars span { color: #d8d0bc; text-shadow: 0 3px 0 rgba(51, 50, 62, .25); transition: color .2s; }
 .stars span.on { color: var(--gold); text-shadow: 0 3px 0 var(--ink), 0 0 .5em rgba(255, 210, 62, .8); animation: ready-pop .35s cubic-bezier(.34, 1.56, .64, 1); }
@@ -376,7 +392,7 @@ canvas { display: block; }
 .result-btns .candy-btn { font-size: 1.05em; }
 
 /* ---------- 帮助 ---------- */
-.help-panel { text-align: left; align-items: stretch; max-width: min(94vw, 40em); font-size: clamp(13px, 2vmin, 17px); }
+.help-panel { text-align: left; align-items: stretch; max-width: min(94%, 40em); max-height: 92%; font-size: clamp(13px, 2vmin, 17px); }
 .help-panel h2 { text-align: center; }
 .help-list { list-style: none; display: flex; flex-direction: column; gap: .55em; }
 .help-list li { padding-left: 1.2em; position: relative; line-height: 1.55; font-size: .95em; }
@@ -398,11 +414,57 @@ canvas { display: block; }
 
 /* ---------- 小屏适配 ---------- */
 @media (max-width: 700px) {
-  .hud-mid { top: 3.6em; }
-  .station-bar { width: 16em; }
-  #phase-hint { font-size: .8em; bottom: .4em; }
-  #tap-btn { width: 6.2em; height: 6.2em; right: 3%; bottom: 14%; }
-  #tap-btn .tap-word { font-size: 2.1em; }
-  .menu-logo { margin-top: 2.6em; }
+  .menu-logo { margin-top: 2.4em; }
   #menu-mascot { width: 24vw; opacity: .9; }
+  .sign-stack { width: min(86vw, 26em); }
+}
+
+/* 矮窗口（笔记本小窗 / 横屏手机）：压缩纵向布局，避免遮挡 */
+@media (max-height: 640px) {
+  #screen-menu { gap: .7em; }
+  #load-cast { width: min(70vw, 480px); }
+  .load-tunnel { gap: .6em; }
+  .menu-logo { margin-top: 1.4em; font-size: clamp(26px, 5vmin, 44px); }
+  .sign-stack { padding-top: 1.1em; gap: .7em; }
+  .sign { padding: .55em 1.2em; }
+  .sign-title { font-size: 1.45em; }
+  .menu-bottom { gap: 1.1em; }
+  .cat-btn { padding: .45em .9em; }
+  .cat-btn canvas { width: 2.2em; height: 2.2em; }
+  .page-title { margin: 2.8em 0 .4em; }
+  .level-deco { display: none; }
+  .shop-grid { max-height: 74vh; }
+  .ach-list { max-height: 76vh; }
+}
+@media (max-height: 460px) {
+  #screen-menu { gap: .45em; }
+  #load-cast { width: min(58vw, 320px); }
+  .load-tunnel { gap: .4em; }
+  .game-logo { font-size: clamp(22px, 4.6vmin, 38px); }
+  .health-note { display: none; }
+  .menu-logo { margin-top: .9em; font-size: clamp(20px, 4.4vmin, 32px); }
+  .sign-stack { padding-top: .8em; gap: .45em; }
+  .rope { height: 1em; }
+  .sign { padding: .35em 1em; border-width: 3px; box-shadow: 0 4px 0 var(--ink); }
+  .sign-title { font-size: 1.2em; }
+  .sign-sub { font-size: .8em; }
+  .menu-bottom { gap: .8em; margin-top: 0; }
+  .cat-btn { padding: .3em .7em; font-size: .95em; border-width: 3px; }
+  .cat-btn canvas { width: 1.8em; height: 1.8em; }
+  #menu-mascot { display: none; }
+  .page-title { margin: 3em 0 .3em; font-size: clamp(18px, 3.4vmin, 26px); }
+  .level-card { flex-basis: 11em; }
+  .shop-grid { max-height: 78vh; gap: .7em; }
+  .shop-card { padding: .6em; }
+  .shop-card p { min-height: 0; }
+  .ach-list { max-height: 80vh; gap: .5em; }
+}
+
+/* 极窄竖屏（≤340px 小屏手机）：收缩战斗 HUD 顶行，避免左右两簇相撞 */
+@media (max-width: 340px) {
+  #stage.compact #hud > div { gap: .3em; }
+  #stage.compact .round-btn.small { width: 2.2em; height: 2.2em; }
+  #stage.compact .score-pill, #stage.compact .seat-pill { font-size: 1em; padding: .2em .5em .2em .4em; }
+  #stage.compact .scan-btn { padding: .25em .5em; }
+  #stage.compact .open-btn { padding: .35em .55em; font-size: .9em; }
 }

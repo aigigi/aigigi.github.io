@@ -6,7 +6,7 @@
 <title>地铁抢座大作战 · Subway Seat Rush</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=0.0.2-b2">
+<link rel="stylesheet" href="style.css?v=0.0.3">
 </head>
 <body>
 <div id="app">
@@ -35,6 +35,7 @@
     <div class="topbar">
       <div class="coin-pill"><svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="9" fill="#ffd23e" stroke="#33323e" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="#e8a020" stroke-width="2"/></svg><span id="menu-coins">0</span></div>
       <button class="round-btn mute-btn" data-mute title="声音开关"></button>
+      <button class="round-btn fs-btn" data-fullscreen title="全屏 (F)"></button>
     </div>
     <h1 class="menu-logo">地铁抢座大作战</h1>
     <div class="sign-stack">
@@ -48,7 +49,7 @@
       <button class="cat-btn" id="btn-ach"><canvas width="72" height="72" data-icon="trophy"></canvas><span>成就</span></button>
       <button class="cat-btn" id="btn-help"><canvas width="72" height="72" data-icon="help"></canvas><span>帮助</span></button>
     </div>
-    <span class="ver-tag">v0.0.2</span>
+    <span class="ver-tag">v0.0.3</span>
   </section>
 
   <!-- ============ 线路选择 ============ -->
@@ -62,6 +63,7 @@
       <button class="round-btn back-btn" data-back="menu"><svg viewBox="0 0 24 24"><path d="M15 5 L8 12 L15 19" fill="none" stroke="#33323e" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div class="coin-pill"><svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="9" fill="#ffd23e" stroke="#33323e" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="#e8a020" stroke-width="2"/></svg><span id="levels-coins">0</span></div>
       <button class="round-btn mute-btn" data-mute></button>
+      <button class="round-btn fs-btn" data-fullscreen title="全屏 (F)"></button>
     </div>
     <h2 class="page-title">选择线路</h2>
     <div class="level-row" id="level-row"></div>
@@ -77,6 +79,7 @@
       <button class="round-btn back-btn" data-back="menu"><svg viewBox="0 0 24 24"><path d="M15 5 L8 12 L15 19" fill="none" stroke="#33323e" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div class="coin-pill"><svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="9" fill="#ffd23e" stroke="#33323e" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="#e8a020" stroke-width="2"/></svg><span id="shop-coins">0</span></div>
       <button class="round-btn mute-btn" data-mute></button>
+      <button class="round-btn fs-btn" data-fullscreen title="全屏 (F)"></button>
     </div>
     <h2 class="page-title">通勤装备店</h2>
     <div class="shop-grid" id="shop-grid"></div>
@@ -89,6 +92,7 @@
       <button class="round-btn back-btn" data-back="menu"><svg viewBox="0 0 24 24"><path d="M15 5 L8 12 L15 19" fill="none" stroke="#33323e" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div class="coin-pill"><svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="9" fill="#ffd23e" stroke="#33323e" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="#e8a020" stroke-width="2"/></svg><span id="ach-coins">0</span></div>
       <button class="round-btn mute-btn" data-mute></button>
+      <button class="round-btn fs-btn" data-fullscreen title="全屏 (F)"></button>
     </div>
     <h2 class="page-title">成就墙</h2>
     <div class="ach-list" id="ach-list"></div>
@@ -106,7 +110,7 @@
             <span class="scan-label">扫描 <b>S</b></span>
             <span class="energy-pips" id="energy-pips"></span>
           </button>
-          <button class="candy-btn teal open-btn hidden" id="btn-open">提前开门！</button>
+          <button class="candy-btn teal open-btn hidden" id="btn-open"><span class="open-full">提前开门！</span><span class="open-short">开门!</span></button>
         </div>
         <div class="hud-mid">
           <div class="level-tag" id="battle-tag">1号线·八通线</div>
@@ -123,6 +127,7 @@
           <button class="round-btn small" id="btn-speed" title="速度">1×</button>
           <button class="round-btn small" id="btn-pause" title="暂停 (空格)"><svg viewBox="0 0 24 24"><path d="M9 5 v14 M15 5 v14" stroke="#33323e" stroke-width="3.5" stroke-linecap="round"/></svg></button>
           <button class="round-btn small mute-btn" data-mute></button>
+          <button class="round-btn small fs-btn" data-fullscreen title="全屏 (F)"></button>
         </div>
       </div>
       <div id="phase-hint"></div>
@@ -180,7 +185,7 @@
 
   <div id="toast" class="hidden"></div>
 </div>
-<script src="art.js?v=0.0.2-b2"></script>
-<script src="game.js?v=0.0.2-b2"></script>
+<script src="art.js?v=0.0.3"></script>
+<script src="game.js?v=0.0.3"></script>
 </body>
 </html>
