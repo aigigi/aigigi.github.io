@@ -18,6 +18,7 @@ const defaultSave = () => ({
 });
 let SV = defaultSave();
 try { Object.assign(SV, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { /* 新存档 */ }
+if (SV.ver !== 2) { SV.stars = {}; SV.ver = 2; }
 SV.upg = Object.assign(defaultSave().upg, SV.upg);
 SV.stats = Object.assign(defaultSave().stats, SV.stats);
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SV)); } catch (e) { /* 隐私模式 */ } };
@@ -37,25 +38,35 @@ const SEAT_VALUE = { normal: 18, window: 24, priority: 26, golden: 60 };
 const SEAT_SCORE = { normal: 100, window: 120, priority: 130, golden: 400 };
 const SEAT_NAME = { normal: '普通座', window: '靠窗座', priority: '爱心座', golden: '黄金座' };
 const LINES = [
-  { name: '普通通勤线', color: '#ff5a4e', pool: ['commuter'], count: [2, 2], mul: 1.00, accPen: 0, window: 5.5, golden: 0, goal: 3, foe: 'commuter', stations: ['起点站', '公园前', '文化宫', '中心医院', '老城口', '终点站'] },
-  { name: '早高峰线', color: '#5aa7e8', pool: ['commuter', 'worker'], count: [2, 3], mul: 1.03, accPen: 0, window: 5.3, golden: 0, goal: 3, foe: 'worker', stations: ['早起站', '早餐街', '换乘口', '办公区', '打卡站', '公司站'] },
-  { name: '商业中心线', color: '#4dd9c0', pool: ['worker', 'commuter'], count: [2, 3], mul: 1.06, accPen: 0.02, window: 5.2, golden: 0, goal: 3, foe: 'worker', stations: ['购物东', '商场口', '步行街', '咖啡巷', '商务楼', '金融城'] },
-  { name: '学生专线', color: '#6cbf4a', pool: ['student', 'worker'], count: [3, 3], mul: 1.09, accPen: 0.02, window: 5.0, golden: 0, goal: 3, foe: 'student', stations: ['大学北', '学院路', '图书馆', '操场站', '宿舍区', '校门站'] },
-  { name: '体育中心线', color: '#8a6fc9', pool: ['fitness', 'student'], count: [2, 3], mul: 1.12, accPen: 0.04, window: 5.0, golden: 0, goal: 3, foe: 'fitness', stations: ['体育馆', '健身房', '球场站', '游泳馆', '运动城', '冠军站'] },
-  { name: '老城区线', color: '#ff8a5c', pool: ['granny', 'veteran', 'commuter'], count: [3, 4], mul: 1.15, accPen: 0.05, window: 4.8, golden: 0, goal: 3, foe: 'granny', stations: ['胡同口', '老茶馆', '旧书市', '城墙根', '集市站', '老街尾'] },
-  { name: '购物中心线', color: '#ff9eb5', pool: ['granny', 'worker', 'student'], count: [3, 4], mul: 1.18, accPen: 0.06, window: 4.8, golden: 0.10, goal: 3, foe: 'granny', stations: ['超市东', '百货楼', '美食城', '影院站', '购物西', '血拼站'] },
-  { name: '旅游专线', color: '#ffd23e', pool: ['veteran', 'student', 'commuter'], count: [3, 4], mul: 1.21, accPen: 0.07, window: 4.6, golden: 0.12, goal: 4, foe: 'veteran', stations: ['景点口', '博物馆', '古街站', '湖畔站', '山脚站', '游客中心'] },
-  { name: '夜间线路', color: '#6a5aa8', night: true, pool: ['worker', 'veteran'], count: [3, 4], mul: 1.24, accPen: 0.08, window: 4.5, golden: 0.12, goal: 4, foe: 'veteran', stations: ['夜班车', '月光站', '星河口', '不夜城', '灯火站', '末班车'] },
-  { name: '超级拥挤线', color: '#2bb39c', pool: ['commuter', 'worker', 'student', 'granny'], count: [4, 5], mul: 1.27, accPen: 0.09, window: 4.4, golden: 0.12, goal: 4, foe: 'worker', stations: ['人海站', '挤挤站', '推推站', '贴贴站', '满满站', '爆满站'] },
-  { name: '快速通勤线', color: '#8fc452', pool: ['student', 'worker'], count: [3, 4], mul: 1.30, accPen: 0.10, window: 4.0, golden: 0.14, goal: 4, foe: 'student', stations: ['飞车站', '疾风站', '闪电口', '极速站', '冲刺站', '光速站'] },
-  { name: '商务专线', color: '#a9744f', pool: ['veteran', 'worker'], count: [3, 4], mul: 1.33, accPen: 0.11, window: 4.0, golden: 0.14, goal: 4, foe: 'veteran', stations: ['CBD站', '写字楼', '会议厅', '谈判桌', '签约站', '上市站'] },
-  { name: '体育竞技线', color: '#e0603a', pool: ['fitness', 'strongman'], count: [3, 4], mul: 1.36, accPen: 0.12, window: 4.0, golden: 0.15, goal: 4, foe: 'strongman', stations: ['力量站', '肌肉口', '爆发站', '极限口', '冠军路', '大力站'] },
-  { name: '特殊车厢线', color: '#ff4f9a', pool: ['granny', 'veteran', 'fitness'], count: [3, 4], mul: 1.38, accPen: 0.12, window: 3.9, golden: 0.15, goal: 4, foe: 'granny', priority: true, stations: ['爱心站', '礼让口', '关怀站', '温暖口', '特殊厢', '和谐站'] },
-  { name: '黄金座位线', color: '#e8b020', pool: ['worker', 'student', 'veteran'], count: [3, 4], mul: 1.40, accPen: 0.13, window: 3.8, golden: 0.35, goal: 4, foe: 'worker', stations: ['金砖站', '黄金口', '宝藏站', '金库口', '钻石站', '黄金乡'] },
-  { name: '极限挑战线', color: '#8fa0ac', pool: ['commuter', 'worker', 'fitness'], count: [4, 5], mul: 1.42, accPen: 0.20, window: 3.7, golden: 0.16, goal: 4, foe: 'fitness', stations: ['迷雾站', '模糊口', '干扰站', '雪花口', '极限站', '盲区站'] },
-  { name: '精英通勤线', color: '#7fc4e8', pool: ['veteran', 'strongman', 'worker'], count: [3, 4], mul: 1.44, accPen: 0.15, window: 3.6, golden: 0.18, goal: 4, foe: 'strongman', stations: ['精英站', '高手口', '大师路', '专家站', '王牌口', '精英城'] },
-  { name: '地铁大师线', color: '#b98ae8', pool: ['strongman', 'veteran', 'fitness', 'worker'], count: [4, 5], mul: 1.47, accPen: 0.16, window: 3.5, golden: 0.20, goal: 4, foe: 'strongman', stations: ['大师站', '传说口', '史诗站', '王者口', '巅峰站', '大师城'] },
-  { name: '终极线路', color: '#3a3a46', pool: ['master', 'strongman', 'veteran'], count: [3, 4], mul: 1.50, accPen: 0.18, window: 3.5, golden: 0.22, goal: 4, foe: 'master', boss: true, stations: ['终极站', '抢座口', '大师殿', '王者座', '巅峰口', '传说站'] },
+  { name:"1号线·八通线", color:"#c23a30", pool:["commuter"], count:[2,2], mul:1, accPen:0, window:5.5, golden:0, goal:6, foe:"commuter", stations:["古城","八宝山","玉泉路","五棵松","万寿路","公主坟","军事博物馆","木樨地","南礼士路","复兴门","西单","天安门西","天安门东","王府井","东单","建国门","永安里","国贸","大望路","四惠","四惠东","高碑店","传媒大学","双桥","管庄","八里桥","通州北苑","果园","九棵树","梨园","临河里","土桥","花庄","环球度假区"] },
+  { name:"2号线", color:"#006098", pool:["commuter"], count:[2,2], mul:1.02, accPen:0.01, window:5.4, golden:0, goal:6, foe:"commuter", stations:["西直门","积水潭","鼓楼大街","安定门","雍和宫","东直门","东四十条","朝阳门","建国门","北京站","崇文门","前门","和平门","宣武门","长椿街","复兴门","阜成门","车公庄"] },
+  { name:"3号线", color:"#e4002b", pool:["commuter","worker"], count:[2,2], mul:1.04, accPen:0.01, window:5.4, golden:0, goal:5, foe:"worker", stations:["东四十条","工人体育场","团结湖","朝阳公园","石佛营","朝阳站","姚家园","东坝南","东坝","东坝北"] },
+  { name:"4号线·大兴线", color:"#008e9c", pool:["worker","commuter"], count:[2,2], mul:1.05, accPen:0.02, window:5.3, golden:0, goal:6, foe:"worker", priority:true, stations:["安河桥北","北宫门","西苑","圆明园","北京大学东门","中关村","海淀黄庄","人民大学","魏公村","国家图书馆","动物园","西直门","新街口","平安里","西四","灵境胡同","西单","宣武门","菜市口","陶然亭","北京南站","马家堡","角门西","公益西桥","新宫","西红门","高米店北","高米店南","枣园","清源路","黄村西大街","黄村火车站","义和庄","生物医药基地","天宫院"] },
+  { name:"5号线", color:"#a6217f", pool:["worker","commuter"], count:[2,2], mul:1.07, accPen:0.03, window:5.2, golden:0, goal:6, foe:"worker", stations:["天通苑北","天通苑","天通苑南","立水桥","立水桥南","北苑路北","大屯路东","惠新西街北口","惠新西街南口","和平西桥","和平里北街","雍和宫","北新桥","张自忠路","东四","灯市口","东单","崇文门","磁器口","天坛东门","蒲黄榆","刘家窑","宋家庄"] },
+  { name:"6号线", color:"#d2a700", pool:["student","worker"], count:[2,3], mul:1.09, accPen:0.03, window:5.1, golden:0.09, goal:6, foe:"student", stations:["金安桥","苹果园","杨庄","西黄村","廖公庄","田村","海淀五路居","慈寿寺","花园桥","白石桥南","二里沟","车公庄西","车公庄","平安里","北海北","南锣鼓巷","东四","朝阳门","东大桥","呼家楼","金台路","十里堡","青年路","褡裢坡","黄渠","常营","草房","物资学院路","运河商务区","通运门","北运河西","北运河东","郝家府","东夏园","潞城","潞阳"] },
+  { name:"7号线", color:"#f6c58b", pool:["fitness","student"], count:[2,3], mul:1.11, accPen:0.04, window:5.1, golden:0.09, goal:6, foe:"fitness", stations:["湾子","达官营","广安门内","菜市口","虎坊桥","珠市口","桥湾","磁器口","广渠门内","广渠门外","双井","九龙山","大郊亭","百子湾","化工","南楼梓庄","欢乐谷景区","垡头","双合","焦化厂","黄厂","郎辛庄","黑庄户","万盛西","万盛东","群芳","高楼金","花庄","环球度假区"] },
+  { name:"8号线", color:"#009b6b", pool:["fitness","student"], count:[3,3], mul:1.13, accPen:0.04, window:5, golden:0.1, goal:6, foe:"fitness", stations:["朱辛庄","育知路","平西府","回龙观东大街","霍营","育新","西小口","永泰庄","林萃桥","森林公园南门","奥林匹克公园","奥体中心","北土城","安华桥","安德里北街","鼓楼大街","什刹海","南锣鼓巷","中国美术馆","金鱼胡同","王府井","前门","珠市口","天桥","永定门外","木樨园","海户屯","大红门","大红门南","和义","东高地","火箭万源","五福堂","德茂","瀛海"] },
+  { name:"9号线", color:"#8fc41f", pool:["granny","veteran","commuter"], count:[3,3], mul:1.14, accPen:0.05, window:4.9, golden:0.11, goal:6, foe:"granny", stations:["国家图书馆","白石桥南","白堆子","军事博物馆","六里桥东","六里桥","七里庄","丰台东大街","丰台南路","科怡路","丰台科技园","郭公庄"] },
+  { name:"10号线", color:"#009bc0", pool:["granny","worker","student"], count:[3,3], mul:1.16, accPen:0.06, window:4.9, golden:0.11, goal:6, foe:"granny", stations:["巴沟","苏州街","海淀黄庄","知春里","知春路","西土城","牡丹园","健德门","北土城","安贞门","惠新西街南口","芍药居","太阳宫","三元桥","亮马桥","农业展览馆","团结湖","呼家楼","金台夕照","国贸","双井","劲松","潘家园","十里河","分钟寺","成寿寺","宋家庄","石榴庄","大红门","角门东","角门西","草桥","纪家庙","首经贸","泥洼","西局","六里桥","莲花桥","公主坟","西钓鱼台","慈寿寺","车道沟","长春桥","火器营"] },
+  { name:"11号线", color:"#e4002b", pool:["granny","worker","student"], count:[3,4], mul:1.18, accPen:0.06, window:4.8, golden:0.12, goal:3, foe:"granny", stations:["模式口","金安桥","北辛安","新首钢"] },
+  { name:"12号线", color:"#b58500", pool:["veteran","student","commuter"], count:[3,4], mul:1.2, accPen:0.07, window:4.7, golden:0.13, goal:6, foe:"veteran", stations:["四季青桥","蓝靛厂","长春桥","苏州桥","人民大学","大钟寺","蓟门桥","北太平庄","马甸桥","安华桥","安贞桥","和平西桥","光熙门","西坝河","三元桥","将台西","高家园","驼房营","东坝西","东坝北"] },
+  { name:"13号线", color:"#f9e200", pool:["worker","veteran"], count:[3,4], mul:1.21, accPen:0.08, window:4.6, golden:0.14, goal:6, foe:"veteran", stations:["西直门","大钟寺","知春路","五道口","上地","西二旗","龙泽","回龙观","霍营","立水桥","北苑","望京西","芍药居","光熙门","柳芳","东直门"] },
+  { name:"14号线", color:"#d4a7c6", pool:["worker","veteran"], count:[3,4], mul:1.23, accPen:0.08, window:4.6, golden:0.14, goal:6, foe:"veteran", priority:true, stations:["张郭庄","园博园","大瓦窑","郭庄子","大井","七里庄","西局","东管头","丽泽商务区","菜户营","西铁营","景风门","北京南站","永定门外","景泰","蒲黄榆","方庄","十里河","北工大西门","平乐园","九龙山","大望路","红庙","金台路","朝阳公园","枣营","东风北桥","将台","望京南","阜通","望京","东湖渠","来广营","善各庄"] },
+  { name:"15号线", color:"#5d2d8e", pool:["commuter","worker","student","granny"], count:[4,4], mul:1.25, accPen:0.09, window:4.5, golden:0.15, goal:6, foe:"worker", stations:["清华东路西口","六道口","北沙滩","奥林匹克公园","安立路","大屯路东","关庄","望京西","望京","望京东","崔各庄","马泉营","孙河","国展","花梨坎","后沙峪","南法信","石门","顺义","俸伯"] },
+  { name:"16号线", color:"#6bb320", pool:["student","worker"], count:[4,5], mul:1.27, accPen:0.1, window:4.4, golden:0.16, goal:6, foe:"student", stations:["北安河","温阳路","稻香湖路","屯佃","永丰","永丰南","西北旺","马连洼","农大南路","西苑","万泉河桥","苏州街","苏州桥","万寿寺","国家图书馆","二里沟","甘家口","玉渊潭东门","木樨地","达官营","红莲南路","丽泽商务区","东管头南","丰台南路","富丰桥","看丹","榆树庄","洪泰庄","宛平城"] },
+  { name:"17号线", color:"#00a9a5", pool:["student","worker"], count:[4,5], mul:1.29, accPen:0.1, window:4.4, golden:0.16, goal:6, foe:"student", stations:["未来科学城北","未来科学城","天通苑东","清河营","红军营","望京西","太阳宫","西坝河","左家庄","工人体育场","东大桥","永安里","潘家园西","十里河","周家庄","十八里店","北神树","次渠北","次渠","嘉会湖"] },
+  { name:"18号线", color:"#6a5aa8", pool:["veteran","worker"], count:[4,5], mul:1.3, accPen:0.11, window:4.3, golden:0.17, goal:6, foe:"veteran", stations:["马连洼","上地软件园","东北旺","龙泽西","回龙观西大街","文华路","回龙观东大街","霍营东","天通苑","太平庄","天通苑东"] },
+  { name:"19号线", color:"#d4a017", pool:["fitness","strongman"], count:[4,5], mul:1.32, accPen:0.12, window:4.2, golden:0.18, goal:5, foe:"strongman", stations:["牡丹园","北太平庄","积水潭","平安里","太平桥","牛街","景风门","草桥","新发地","新宫"] },
+  { name:"22号线", color:"#e8603c", pool:["fitness","strongman"], count:[4,5], mul:1.34, accPen:0.12, window:4.1, golden:0.19, goal:6, foe:"strongman", stations:["红庙","慈云寺","甘露园","定福庄","管庄","永顺","运河商务区","芙蓉西路","北运河东","潞源","潞源东","燕郊","神威大街","潮白大街","高楼","齐心庄","马坊物流港","马昌营","国农港","平谷"] },
+  { name:"亦庄线", color:"#e4002b", pool:["granny","veteran","fitness"], count:[4,5], mul:1.36, accPen:0.13, window:4.1, golden:0.19, goal:6, foe:"granny", stations:["宋家庄","肖村","小红门","旧宫","亦庄桥","亦庄文化园","万源街","荣京东街","荣昌东街","同济南路","经海路","次渠南","次渠"] },
+  { name:"房山线", color:"#e8603c", pool:["worker","student","veteran"], count:[5,5], mul:1.38, accPen:0.14, window:4, golden:0.2, goal:6, foe:"worker", stations:["东管头南","首经贸","花乡东桥","白盆窑","郭公庄","大葆台","稻田","长阳","篱笆房","广阳城","良乡大学城北","良乡大学城","良乡大学城西","良乡南关","苏庄","阎村东"] },
+  { name:"燕房线", color:"#e8603c", night:true, pool:["worker","student","veteran"], count:[5,5], mul:1.39, accPen:0.14, window:3.9, golden:0.21, goal:5, foe:"worker", stations:["阎村东","紫草坞","阎村","星城","大石河东","马各庄","饶乐府","房山城关","燕山"] },
+  { name:"S1线", color:"#b58500", pool:["commuter","worker","fitness"], count:[5,5], mul:1.41, accPen:0.15, window:3.9, golden:0.21, goal:4, foe:"fitness", stations:["苹果园","金安桥","四道桥","桥户营","上岸","栗园庄","小园","石厂"] },
+  { name:"昌平线", color:"#de82b1", pool:["veteran","strongman","worker"], count:[5,5], mul:1.43, accPen:0.15, window:3.8, golden:0.22, goal:6, foe:"strongman", stations:["昌平西山口","十三陵景区","昌平","昌平东关","北邵洼","南邵","沙河高教园","沙河","巩华城","朱辛庄","生命科学园","西二旗","朱房北","清河小营桥","学知园","六道口","学院桥","西土城","蓟门桥"] },
+  { name:"西郊线", color:"#e4002b", pool:["veteran","strongman","worker"], count:[5,5], mul:1.45, accPen:0.16, window:3.7, golden:0.23, goal:3, foe:"strongman", stations:["巴沟","颐和园西门","茶棚","万安","国家植物园","香山"] },
+  { name:"首都机场线", color:"#a2a5b5", pool:["strongman","veteran","fitness","worker"], count:[5,5], mul:1.46, accPen:0.17, window:3.6, golden:0.24, goal:3, foe:"strongman", stations:["北新桥","东直门","三元桥","3号航站楼","2号航站楼"] },
+  { name:"大兴机场线", color:"#0050b5", night:true, pool:["master","strongman","veteran"], count:[5,5], mul:1.48, accPen:0.17, window:3.6, golden:0.24, goal:3, foe:"master", stations:["草桥","大兴新城","大兴机场"] },
+  { name:"亦庄T1线", color:"#009bc0", pool:["master","strongman","veteran"], count:[5,5], mul:1.5, accPen:0.18, window:3.5, golden:0.25, goal:6, foe:"master", boss:true, stations:["屈庄（奔驰南）","融兴街","瑞合庄","太和桥北","四海庄","九号村（奔驰北）","泰河路","鹿圈东","亦庄同仁","荣昌东街","亦创会展中心","经海一路（京东方）","定海园西","定海园"] },
 ];
 const SHOP = [
   { id: 'str', name: '力量训练', desc: '抢座点击力度 +25%，对抗更猛', max: 3, costs: [150, 350, 700], icon: 'dumbbell' },
@@ -195,7 +206,7 @@ function muteIcon() {
 /* ---------- 主菜单 / 线路 / 商店 / 成就 ---------- */
 function refreshMenu() {
   const next = LINES.findIndex((l, i) => !SV.stars[i]);
-  $('#adventure-sub').textContent = next === -1 ? '全部通关 · 自由重温' : (next + 1) + '号线 · ' + LINES[next].name;
+  $('#adventure-sub').textContent = next === -1 ? '全部通关 · 自由重温' : LINES[next].name;
   $('#endless-sub').textContent = '最佳 ' + SV.bestEndless + ' 站';
 }
 function buildLevels() {
@@ -209,7 +220,7 @@ function buildLevels() {
     card.appendChild(cv);
     if (lv.night) { const n = document.createElement('span'); n.className = 'lc-night'; n.textContent = '夜班'; card.appendChild(n); }
     if (lv.boss) { const n = document.createElement('span'); n.className = 'lc-boss'; n.textContent = 'BOSS'; card.appendChild(n); }
-    const nm = document.createElement('span'); nm.className = 'lc-name'; nm.textContent = (i + 1) + '号线 ' + lv.name; card.appendChild(nm);
+    const nm = document.createElement('span'); nm.className = 'lc-name'; nm.textContent = lv.name; card.appendChild(nm);
     const st = document.createElement('span'); st.className = 'lc-stars';
     const got = SV.stars[i] || 0;
     st.innerHTML = [0, 1, 2].map(k => '<span class="st' + (k < got ? '' : ' off') + '">★</span>').join('') + '<span class="num">' + got + '/3</span>';
@@ -330,8 +341,10 @@ function startBattle(opt) {
   B.seats.forEach(s => {
     if (Math.random() < 0.88) s.occ = { type: pick(line.pool.concat(['commuter', 'granny'])), seed: rnd(0, 6), alight: false, fidget: false };
   });
-  $('#battle-tag').textContent = opt.mode === 'level' ? (li + 1) + '号线 · ' + line.name : '无尽高峰 · 第 1 站';
-  $('#station-flags').innerHTML = (opt.mode === 'level' ? line.stations : ['∞']).map((n, i) => '<i style="left:' + ((i + 0.5) / (opt.mode === 'level' ? 6 : 1) * 100) + '%" title="' + n + '"></i>').join('');
+  $('#battle-tag').textContent = opt.mode === 'level' ? line.name : '无尽高峰 · 第 1 站';
+  const stList = opt.mode === 'level' ? line.stations.slice(0, 12) : ['∞'];
+  const stN = stList.length;
+  $('#station-flags').innerHTML = stList.map((n, i) => '<i style="left:' + ((i + 0.5) / stN * 100) + '%" title="' + n + '"></i>').join('');
   $('#station-fill').style.width = '0%';
   $('#btn-speed').textContent = '1×';
   $('#overlay-pause').classList.add('hidden');
@@ -360,7 +373,7 @@ function startStation(first) {
   if (occSeats.length && !occSeats.some(s => s.occ.alight)) pick(occSeats).occ.alight = true;
   if (!occSeats.length) { /* 全空也正常 */ }
   // 门外候车 NPC
-  const effLine = B.mode === 'endless' ? LINES[Math.min(18, Math.floor(B.station / 2))] : line;
+  const effLine = B.mode === 'endless' ? LINES[Math.min(LINES.length - 1, Math.floor(B.station / 2))] : line;
   const count = ri(effLine.count[0], effLine.count[1]);
   for (let i = 0; i < count; i++) {
     const type = pick(effLine.pool);
@@ -372,7 +385,7 @@ function startStation(first) {
     });
   }
   B.phase = 'arrive'; B.phaseT = 0;
-  const stName = B.mode === 'level' ? line.stations[B.station] : '高峰第 ' + (B.station + 1) + ' 站';
+  const stName = B.mode === 'level' ? line.stations[B.station] : effLine.stations[B.station % effLine.stations.length];
   B.stationName = stName;
   banner(stName + ' 到了');
   AU.sfx('brake');
@@ -627,7 +640,7 @@ function update(dt) {
       }
       break;
     case 'scan':
-      if (B.phaseT >= (B.mode === 'endless' ? LINES[Math.min(18, Math.floor(B.station / 2))].window : line.window)) openDoors();
+      if (B.phaseT >= (B.mode === 'endless' ? LINES[Math.min(LINES.length - 1, Math.floor(B.station / 2))].window : line.window)) openDoors();
       break;
     case 'doors':
       if (B.phaseT >= 1.0) { B.phase = 'rush'; B.phaseT = 0; updateHUD(); }
@@ -723,7 +736,7 @@ function updateRush(dt) {
 function nextStation() {
   if (B.mode === 'level') {
     B.station++;
-    if (B.station >= 6) { endBattle(B.seatsWon >= B.line.goal); return; }
+    if (B.station >= Math.min(B.line.stations.length, 12)) { endBattle(B.seatsWon >= B.line.goal); return; }
     startStation(false);
   } else {
     if (!B.wonThisStation) {
@@ -753,7 +766,7 @@ function endBattle(win) {
       SV.stats.wins++;
       if (stars === 3) SV.stats.perfect++;
       if (B.line.night) SV.stats.night++;
-      if (B.li === 18) SV.stats.master = Math.max(SV.stats.master, 1);
+      if (B.li === LINES.length - 1) SV.stats.master = Math.max(SV.stats.master, 1);
       bonus = 40 + B.li * 12 + stars * 15;
     }
     $('#result-title').textContent = win ? '到站胜利！' : '没抢到足够的座位…';
@@ -805,7 +818,7 @@ function updateHUD() {
   $('#seat-num').textContent = B.mode === 'level' ? B.seatsWon + '/' + B.line.goal : B.seatsWon;
   $('#energy-pips').innerHTML = Array.from({ length: 2 + SV.upg.energy }, (_, i) => '<i class="' + (i < B.energy ? 'on' : '') + '"></i>').join('');
   $('#btn-scan').classList.toggle('empty', B.energy <= 0);
-  const total = B.mode === 'level' ? 6 : Math.max(6, B.station + 2);
+  const total = B.mode === 'level' ? Math.min(B.line.stations.length, 12) : Math.max(6, B.station + 2);
   const frac = clamp((B.station + (['depart', 'settle'].includes(B.phase) ? 0.9 : 0.3)) / total, 0, 1);
   $('#station-fill').style.width = (frac * 100) + '%';
   const head = $('.station-head'); if (head) head.style.left = (frac * 100) + '%';

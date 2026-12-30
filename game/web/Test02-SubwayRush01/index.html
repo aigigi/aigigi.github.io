@@ -6,7 +6,7 @@
 <title>地铁抢座大作战 · Subway Seat Rush</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=1.0">
+<link rel="stylesheet" href="style.css?v=0.0.2">
 </head>
 <body>
 <div id="app">
@@ -39,7 +39,7 @@
     <h1 class="menu-logo">地铁抢座大作战</h1>
     <div class="sign-stack">
       <div class="rope r-left"></div><div class="rope r-right"></div>
-      <button class="sign s-coral" id="btn-adventure"><span class="sign-title">闯关模式</span><span class="sign-sub" id="adventure-sub">1号线 · 普通通勤线</span></button>
+      <button class="sign s-coral" id="btn-adventure"><span class="sign-title">闯关模式</span><span class="sign-sub" id="adventure-sub">1号线·八通线</span></button>
       <button class="sign s-teal" id="btn-endless"><span class="sign-title">无尽高峰</span><span class="sign-sub" id="endless-sub">最佳 0 站</span></button>
       <button class="sign s-cream" id="btn-howto"><span class="sign-title">快速上手</span><span class="sign-sub">扫描 · 预测 · 抢座对抗</span></button>
     </div>
@@ -48,6 +48,7 @@
       <button class="cat-btn" id="btn-ach"><canvas width="72" height="72" data-icon="trophy"></canvas><span>成就</span></button>
       <button class="cat-btn" id="btn-help"><canvas width="72" height="72" data-icon="help"></canvas><span>帮助</span></button>
     </div>
+    <span class="ver-tag">v0.0.2</span>
   </section>
 
   <!-- ============ 线路选择 ============ -->
@@ -108,7 +109,7 @@
           <button class="candy-btn teal open-btn hidden" id="btn-open">提前开门！</button>
         </div>
         <div class="hud-mid">
-          <div class="level-tag" id="battle-tag">1号线 · 普通通勤线</div>
+          <div class="level-tag" id="battle-tag">1号线·八通线</div>
           <div class="station-bar">
             <div id="station-fill"></div>
             <div class="station-flags" id="station-flags"></div>
@@ -179,7 +180,7 @@
 
   <div id="toast" class="hidden"></div>
 </div>
-<script src="art.js?v=1.0"></script>
-<script src="game.js?v=1.0"></script>
+<script src="art.js?v=0.0.2"></script>
+<script src="game.js?v=0.0.2"></script>
 </body>
 </html>
