@@ -44,50 +44,171 @@ const ART = (() => {
     for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]);
     c.lineWidth = lw || 4; c.strokeStyle = col || INK; c.lineCap = 'round'; c.lineJoin = 'round'; c.stroke();
   }
+  // 13 种随机表情：暴躁/郁闷/开心/难过/惊恐/发呆/傻子/生气/搞怪/兴奋/色眯眯/斜眼看/偷笑
+  const EXPR = [
+    { eye: 'half', mouth: 'angry', brow: 'angry', extra: 'anger' },                  // 0 暴躁
+    { eye: 'blank', mouth: 'wavy', brow: 'sad', extra: 'gloom', pdy: 1 },            // 1 郁闷
+    { eye: 'happy', mouth: 'open', brow: null, extra: null, blush: 1 },              // 2 开心
+    { eye: 'open', mouth: 'sad', brow: 'sad', extra: 'tear', pdy: 1 },               // 3 难过
+    { eye: 'wide', mouth: 'o', brow: 'raised', extra: 'sweat' },                     // 4 惊恐
+    { eye: 'blank', mouth: 'flat', brow: null, extra: 'dots' },                      // 5 发呆
+    { eye: 'cross', mouth: 'tongue', brow: 'raised', extra: null },                  // 6 傻子
+    { eye: 'half', mouth: 'grit', brow: 'angry', extra: 'anger' },                   // 7 生气
+    { eye: 'wink', mouth: 'tongue', brow: 'raised', extra: null },                   // 8 搞怪
+    { eye: 'wide', mouth: 'grin', brow: 'raised', extra: 'sparkle', blush: 1 },      // 9 兴奋
+    { eye: 'heart', mouth: 'smirk', brow: 'raised', extra: 'heart', blush: 1, look: 2 }, // 10 色眯眯
+    { eye: 'half', mouth: 'flat', brow: 'flat', extra: null, look: 4 },              // 11 斜眼看
+    { eye: 'sly', mouth: 'smirk', brow: 'raised', extra: null, blush: 1 },           // 12 偷笑
+  ];
+  function openEye(c, cx, cy, er, look, pdy, s) {
+    ell(c, cx, cy, er, er * 1.15, '#fff', 3 * s);
+    const pr = er * 0.45, py = cy + er * 0.15 + pdy * er * 0.3;
+    circ(c, cx + look * s, py, pr, INK, 0);
+    circ(c, cx + look * s - pr * 0.3, py - pr * 0.35, pr * 0.32, '#fff', 0);
+  }
   function face(c, x, y, s, o = {}) {
     const ex = o.ex || 11 * s, ey = o.ey || 0;
-    const er = (o.er || 7) * s;
-    if (o.shades) {
+    let er = (o.er || 7) * s;
+    const E = (o.expr != null && EXPR[o.expr]) ? EXPR[o.expr] : null;
+    const eye = o.shades ? 'shades' : (o.closed ? 'happy' : (E ? E.eye : 'open'));
+    const mouth = o.mouth || (E ? E.mouth : 'smile');
+    const brow = o.brow ? 'angry' : (E ? E.brow : null);
+    const extra = E ? E.extra : null;
+    const look = (o.look != null ? o.look : (E && E.look != null ? E.look : 0));
+    const pdy = (E && E.pdy) ? E.pdy : 0;
+    if (E && E.erMul) er *= E.erMul;
+    const blushBig = E && E.blush === 1;
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    // ---- 眼睛 ----
+    if (eye === 'shades') {
       rr(c, x - ex - 7 * s, y - 6 * s, ex * 2 + 14 * s, 11 * s, 4 * s);
       c.fillStyle = '#2e2e40'; c.fill(); c.lineWidth = 2.5 * s; c.strokeStyle = INK; c.stroke();
       c.globalAlpha *= 0.5; line(c, [[x - ex - 2 * s, y - 3 * s], [x - ex + 4 * s, y - 3 * s]], 2 * s, '#fff'); c.globalAlpha /= 0.5;
-    } else if (o.closed) {
+    } else if (eye === 'happy' || eye === 'sly') {
       for (const side of [-1, 1]) {
-        c.beginPath(); c.arc(x + side * ex, y + 2 * s, er * 0.8, Math.PI * 0.15, Math.PI * 0.85);
+        c.beginPath();
+        if (eye === 'happy') c.arc(x + side * ex, y + 3 * s, er * 0.85, Math.PI * 1.15, Math.PI * 1.85);
+        else c.arc(x + side * ex, y + 1 * s, er * 0.8, Math.PI * 1.05, Math.PI * 1.95);
         c.lineWidth = 3 * s; c.strokeStyle = INK; c.stroke();
       }
-    } else {
+    } else if (eye === 'wink') {
+      c.beginPath(); c.arc(x - ex, y + 3 * s, er * 0.85, Math.PI * 1.15, Math.PI * 1.85); c.lineWidth = 3 * s; c.strokeStyle = INK; c.stroke();
+      openEye(c, x + ex, y + ey, er, look, pdy, s);
+    } else if (eye === 'half') {
+      for (const side of [-1, 1]) {
+        const cx = x + side * ex, cy = y + ey + er * 0.18;
+        ell(c, cx, cy, er, er * 0.62, '#fff', 2.6 * s);
+        const pr = er * 0.42;
+        circ(c, cx + look * s, cy + er * 0.05 + pdy * er * 0.2, pr, INK, 0);
+        line(c, [[cx - er, cy - er * 0.5], [cx + er, cy - er * 0.5]], 3 * s);
+      }
+    } else if (eye === 'wide') {
       for (const side of [-1, 1]) {
         const cx = x + side * ex, cy = y + ey;
-        ell(c, cx, cy, er, er * 1.15, '#fff', 3 * s);
-        const pr = er * 0.45;
-        circ(c, cx + (o.look || 0) * s, cy + er * 0.15, pr, INK, 0);
-        circ(c, cx + (o.look || 0) * s - pr * 0.3, cy + er * 0.15 - pr * 0.35, pr * 0.32, '#fff', 0);
+        ell(c, cx, cy, er * 1.18, er * 1.32, '#fff', 3 * s);
+        const pr = er * 0.3;
+        circ(c, cx + look * s * 0.5, cy + er * 0.1 + pdy * er * 0.2, pr, INK, 0);
+        circ(c, cx + look * s * 0.5 - pr * 0.3, cy + er * 0.1 - pr * 0.4, pr * 0.4, '#fff', 0);
       }
+    } else if (eye === 'blank') {
+      for (const side of [-1, 1]) {
+        const cx = x + side * ex, cy = y + ey;
+        ell(c, cx, cy, er * 0.92, er, '#fff', 2.8 * s);
+        circ(c, cx + look * s * 0.4, cy + er * 0.18 + pdy * er * 0.3, er * 0.34, INK, 0);
+      }
+    } else if (eye === 'cross') {
+      const cy = y + ey, pr = er * 0.45;
+      ell(c, x - ex, cy, er, er * 1.1, '#fff', 3 * s);
+      ell(c, x + ex, cy, er, er * 1.1, '#fff', 3 * s);
+      circ(c, x - ex + pr * 0.7, cy + er * 0.3, pr, INK, 0);
+      circ(c, x + ex - pr * 0.7, cy - er * 0.15, pr, INK, 0);
+    } else if (eye === 'heart') {
+      for (const side of [-1, 1]) {
+        const cx = x + side * ex, cy = y + ey + er * 0.1;
+        ell(c, cx, cy, er, er * 0.7, '#fff', 2.6 * s);
+        heart(c, cx + look * s * 0.3, cy + er * 0.05, er * 0.17, '#ff5a8a');
+        line(c, [[cx - er, cy - er * 0.55], [cx + er, cy - er * 0.55]], 2.8 * s);
+      }
+    } else {
+      for (const side of [-1, 1]) openEye(c, x + side * ex, y + ey, er, look, pdy, s);
     }
-    if (o.blush !== false) {
-      c.globalAlpha *= 0.75;
-      ell(c, x - ex - 8 * s, y + 9 * s, 5.5 * s, 3.5 * s, P.blush, 0);
-      ell(c, x + ex + 8 * s, y + 9 * s, 5.5 * s, 3.5 * s, P.blush, 0);
-      c.globalAlpha /= 0.75;
+    // ---- 腮红 ----
+    if (o.blush !== false && (!E || E.blush !== 0)) {
+      const ba = blushBig ? 0.95 : 0.75, br = blushBig ? 6.5 * s : 5.5 * s;
+      c.globalAlpha *= ba;
+      ell(c, x - ex - 8 * s, y + 9 * s, br, br * 0.62, P.blush, 0);
+      ell(c, x + ex + 8 * s, y + 9 * s, br, br * 0.62, P.blush, 0);
+      c.globalAlpha /= ba;
     }
     if (o.glasses) {
       for (const side of [-1, 1]) ell(c, x + side * ex, y, er + 3 * s, er + 2 * s, null, 2.2 * s);
       line(c, [[x - ex + er + 3 * s, y], [x + ex - er - 3 * s, y]], 2.2 * s);
     }
-    c.lineWidth = 3 * s; c.strokeStyle = INK; c.lineCap = 'round';
-    c.beginPath();
-    if (o.mouth === 'open') { c.ellipse(x, y + 12 * s, 6 * s, 7 * s, 0, 0, Math.PI * 2); c.fillStyle = '#7a3b3b'; c.fill(); c.stroke(); }
-    else if (o.mouth === 'sad') { c.arc(x, y + 16 * s, 6 * s, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); }
-    else if (o.mouth === 'angry') { c.moveTo(x - 6 * s, y + 13 * s); c.lineTo(x + 6 * s, y + 11 * s); c.stroke(); }
-    else if (o.mouth === 'grit') { rr(c, x - 6 * s, y + 10 * s, 12 * s, 5 * s, 2 * s); c.fillStyle = '#fff'; c.fill(); c.stroke(); line(c, [[x - 2 * s, y + 10 * s], [x - 2 * s, y + 15 * s]], 1.5 * s); line(c, [[x + 2 * s, y + 10 * s], [x + 2 * s, y + 15 * s]], 1.5 * s); }
-    else if (o.mouth === 'o') { circ(c, x, y + 13 * s, 4 * s, '#7a3b3b', 3 * s); }
-    else { c.arc(x, y + 9 * s, 7 * s, Math.PI * 0.15, Math.PI * 0.85); c.stroke(); }
-    if (o.brow) {
+    // ---- 嘴 ----
+    c.lineWidth = 3 * s; c.strokeStyle = INK;
+    if (mouth === 'open') { c.beginPath(); c.ellipse(x, y + 12 * s, 6 * s, 7 * s, 0, 0, Math.PI * 2); c.fillStyle = '#7a3b3b'; c.fill(); c.stroke(); }
+    else if (mouth === 'grin') {
+      c.beginPath(); c.moveTo(x - 8 * s, y + 9 * s); c.quadraticCurveTo(x, y + 21 * s, x + 8 * s, y + 9 * s); c.closePath(); c.fillStyle = '#7a3b3b'; c.fill(); c.stroke();
+      c.save(); c.clip(); rr(c, x - 8 * s, y + 8 * s, 16 * s, 3.6 * s, 1 * s); c.fillStyle = '#fff'; c.fill(); c.restore();
+    }
+    else if (mouth === 'sad') { c.beginPath(); c.arc(x, y + 16 * s, 6 * s, Math.PI * 1.15, Math.PI * 1.85); c.stroke(); }
+    else if (mouth === 'angry') { c.beginPath(); c.moveTo(x - 6 * s, y + 14 * s); c.quadraticCurveTo(x, y + 10 * s, x + 6 * s, y + 14 * s); c.stroke(); }
+    else if (mouth === 'grit') { rr(c, x - 6 * s, y + 10 * s, 12 * s, 5 * s, 2 * s); c.fillStyle = '#fff'; c.fill(); c.stroke(); line(c, [[x - 2 * s, y + 10 * s], [x - 2 * s, y + 15 * s]], 1.5 * s); line(c, [[x + 2 * s, y + 10 * s], [x + 2 * s, y + 15 * s]], 1.5 * s); }
+    else if (mouth === 'o') { circ(c, x, y + 13 * s, 4.5 * s, '#7a3b3b', 3 * s); }
+    else if (mouth === 'wavy') { c.beginPath(); c.moveTo(x - 6 * s, y + 13 * s); c.quadraticCurveTo(x - 3 * s, y + 10 * s, x, y + 13 * s); c.quadraticCurveTo(x + 3 * s, y + 16 * s, x + 6 * s, y + 13 * s); c.stroke(); }
+    else if (mouth === 'flat') { line(c, [[x - 5 * s, y + 13 * s], [x + 5 * s, y + 13 * s]], 3 * s); }
+    else if (mouth === 'tongue') {
+      c.beginPath(); c.arc(x, y + 9 * s, 7 * s, Math.PI * 0.1, Math.PI * 0.9); c.stroke();
+      c.beginPath(); c.ellipse(x + 1 * s, y + 15 * s, 4 * s, 5 * s, 0, 0, Math.PI * 2); c.fillStyle = '#ff7a9a'; c.fill(); c.lineWidth = 2.4 * s; c.stroke();
+      line(c, [[x + 1 * s, y + 12 * s], [x + 1 * s, y + 18 * s]], 1.6 * s, '#e05a7a');
+    }
+    else if (mouth === 'smirk') { c.beginPath(); c.moveTo(x - 5 * s, y + 12 * s); c.quadraticCurveTo(x + 2 * s, y + 16 * s, x + 7 * s, y + 9 * s); c.stroke(); }
+    else { c.beginPath(); c.arc(x, y + 9 * s, 7 * s, Math.PI * 0.15, Math.PI * 0.85); c.stroke(); }
+    // ---- 眉毛 ----
+    if (brow === 'angry') {
       line(c, [[x - ex - 5 * s, y - 12 * s], [x - ex + 5 * s, y - 8 * s]], 3 * s);
       line(c, [[x + ex + 5 * s, y - 12 * s], [x + ex - 5 * s, y - 8 * s]], 3 * s);
+    } else if (brow === 'sad') {
+      line(c, [[x - ex - 5 * s, y - 8 * s], [x - ex + 5 * s, y - 12 * s]], 3 * s);
+      line(c, [[x + ex + 5 * s, y - 8 * s], [x + ex - 5 * s, y - 12 * s]], 3 * s);
+    } else if (brow === 'raised') {
+      c.lineWidth = 2.6 * s;
+      c.beginPath(); c.arc(x - ex, y - 9 * s, 6 * s, Math.PI * 1.1, Math.PI * 1.9); c.stroke();
+      c.beginPath(); c.arc(x + ex, y - 13 * s, 6 * s, Math.PI * 1.1, Math.PI * 1.9); c.stroke();
+    } else if (brow === 'flat') {
+      line(c, [[x - ex - 5 * s, y - 11 * s], [x - ex + 5 * s, y - 11 * s]], 2.6 * s);
+      line(c, [[x + ex - 5 * s, y - 11 * s], [x + ex + 5 * s, y - 11 * s]], 2.6 * s);
     }
     if (o.mustache) ell(c, x, y + 7 * s, 8 * s, 3.5 * s, o.mustache, 2 * s);
+    // ---- 表情附加符号 ----
+    if (extra === 'anger') {
+      c.save(); c.translate(x + ex + 10 * s, y - 15 * s); c.strokeStyle = '#ff5a4e'; c.lineWidth = 2.2 * s;
+      c.beginPath();
+      c.moveTo(-5 * s, -1 * s); c.lineTo(-1 * s, -1 * s); c.lineTo(-1 * s, -5 * s);
+      c.moveTo(1 * s, -5 * s); c.lineTo(1 * s, -1 * s); c.lineTo(5 * s, -1 * s);
+      c.moveTo(5 * s, 1 * s); c.lineTo(1 * s, 1 * s); c.lineTo(1 * s, 5 * s);
+      c.moveTo(-1 * s, 5 * s); c.lineTo(-1 * s, 1 * s); c.lineTo(-5 * s, 1 * s);
+      c.stroke(); c.restore();
+    } else if (extra === 'gloom') {
+      c.globalAlpha *= 0.55;
+      for (let i = -1; i <= 1; i++) line(c, [[x + i * 7 * s, y - 23 * s], [x + i * 7 * s, y - 16 * s]], 2.4 * s, '#5a6a8a');
+      c.globalAlpha /= 0.55;
+    } else if (extra === 'tear') {
+      c.save(); c.translate(x - ex - 2 * s, y + 9 * s);
+      c.beginPath(); c.moveTo(0, -4 * s); c.quadraticCurveTo(4 * s, 2 * s, 0, 5 * s); c.quadraticCurveTo(-4 * s, 2 * s, 0, -4 * s); c.closePath();
+      c.fillStyle = '#7fd4ff'; c.fill(); c.lineWidth = 1.8 * s; c.strokeStyle = INK; c.stroke(); c.restore();
+    } else if (extra === 'sweat') {
+      sweat(c, x + ex + 11 * s, y - 12 * s, 0); sweat(c, x - ex - 11 * s, y - 5 * s, 1);
+    } else if (extra === 'dots') {
+      c.globalAlpha *= 0.7;
+      for (let i = 0; i < 3; i++) circ(c, x + ex + 6 * s + i * 5 * s, y - 17 * s, 1.8 * s, '#8a8a96', 0);
+      c.globalAlpha /= 0.7;
+    } else if (extra === 'sparkle') {
+      star(c, x - ex - 10 * s, y - 15 * s, 4 * s, '#ffd23e', 0.3);
+      star(c, x + ex + 10 * s, y - 17 * s, 3.4 * s, '#fff3c9', 0.6);
+    } else if (extra === 'heart') {
+      heart(c, x + ex + 12 * s, y - 15 * s, 0.95 * s, '#ff5a8a');
+    }
   }
   function star(c, x, y, r, col, rot) {
     c.save(); c.translate(x, y); c.rotate(rot || 0);
@@ -158,6 +279,7 @@ const ART = (() => {
     const mustache = g === 0 && age >= 4 && R() < 0.45 ? hairCol : null;
     return {
       g, age, hgt, hair, fat, mus, cs, cc, skin, hairCol, glasses, shades, mustache,
+      expr: ri(0, 12),
       wrinkles: age >= 5, blush: age <= 1,
       bag: (type === 'student' || type === 'granny' || type === 'commuter') ? true : R() < 0.3,
       bagCol: pk(['#6cbf4a', '#ff8a5c', '#5aa7e8', '#ffd23e', '#8a6fc9', '#ff9eb5']),
@@ -428,12 +550,15 @@ const ART = (() => {
       drawHair(c, look);
     }
     // 脸
-    const fo = { ex: 9, er: 5.5, look: o.look || 0 };
+    const fo = { ex: 9, er: 5.5 };
+    let acted = true;
     if (push) { fo.brow = true; fo.mouth = 'grit'; }
     else if (happy) { fo.mouth = 'open'; fo.closed = true; }
     else if (sad) { fo.mouth = 'sad'; }
     else if (run) { fo.mouth = 'o'; fo.look = dir * 2; }
     else if (o.fidget) { fo.look = (o.lookDoor || 1) * 3; fo.mouth = 'smile'; }
+    else acted = false;
+    if (!acted) fo.expr = isPlayer ? (o.expr != null ? o.expr : 0) : (look && look.expr != null ? look.expr : 0);
     if (look) {
       if (look.shades) fo.shades = true; else if (look.glasses) fo.glasses = true;
       if (look.mustache) fo.mustache = look.mustache;

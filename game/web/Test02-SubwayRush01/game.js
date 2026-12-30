@@ -322,9 +322,9 @@ function startBattle(opt) {
     phase: 'arrive', phaseT: 0,
     station: 0,
     seats: [], npcs: [], exits: [],
-    player: { x: 176, state: 'stand', dir: 1, seatIdx: null, seed: rnd(0, 6) },
+    player: { x: 176, state: 'stand', dir: 1, seatIdx: null, seed: rnd(0, 6), expr: ri(0, 12) },
     target: null, pred: null,
-    contest: null,
+    contest: null, duels: [],
     energy: 2 + SV.upg.energy, scanAnim: null,
     score: 0, coins: 0, seatsWon: 0, predictsOK: 0, predictsBad: 0,
     contestWins: 0, contestLost: 0, perfects: 0,
@@ -344,9 +344,10 @@ function startBattle(opt) {
   const gCount = line.golden >= 0.3 ? ri(2, 3) : (Math.random() < gChance ? 1 : 0);
   const gIdx = [2, 3, 4, 5].sort(() => Math.random() - 0.5).slice(0, gCount);
   gIdx.forEach(i => { if (Math.random() < gChance || gCount > 1) B.seats[i].type = 'golden'; });
-  // 初始乘客
-  B.seats.forEach(s => {
-    if (Math.random() < 0.88) { const ot = pick(line.pool.concat(['commuter', 'granny'])); s.occ = { type: ot, seed: rnd(0, 6), alight: false, fidget: false, look: ART.makeLook(ot) }; }
+  // 初始乘客：拥挤车厢，仅留 1-2 个空座，其余坐满
+  const emptyIdx = [0, 1, 2, 3, 4, 5, 6, 7].sort(() => Math.random() - 0.5).slice(0, ri(1, 2));
+  B.seats.forEach((s, i) => {
+    if (!emptyIdx.includes(i)) { const ot = pick(line.pool.concat(['commuter', 'granny'])); s.occ = { type: ot, seed: rnd(0, 6), alight: false, fidget: false, look: ART.makeLook(ot) }; }
   });
   $('#battle-tag').textContent = opt.mode === 'level' ? line.name : '无尽高峰 · 第 1 站';
   const stList = opt.mode === 'level' ? line.stations : ['∞'];
@@ -371,26 +372,26 @@ function startStation(first) {
     B.player.seatIdx = null;
   }
   B.player.state = 'stand'; B.player.x = 176; B.player.dir = 1;
-  B.target = null; B.pred = null; B.contest = null; B.wonThisStation = false;
+  B.target = null; B.pred = null; B.contest = null; B.duels = []; B.wonThisStation = false;
   B.npcs = []; B.exits = []; B.rushGrace = 0;
   B.seats.forEach(s => { s.aura = null; s.revealed = false; s.glow = 0; });
   // 决定下车乘客（至少 1 人）
   const occSeats = B.seats.filter(s => s.occ);
   occSeats.forEach(s => { s.occ.alight = Math.random() < 0.42; s.occ.fidget = false; });
   if (occSeats.length && !occSeats.some(s => s.occ.alight)) pick(occSeats).occ.alight = true;
-  if (!occSeats.length) { /* 全空也正常 */ }
-  // 门外候车 NPC
+  // 车厢内站立乘客（拥挤的北京地铁）：十几个站着的人，开门后冲向空座
   const effLine = B.mode === 'endless' ? LINES[Math.min(LINES.length - 1, Math.floor(B.station / 2))] : line;
-  const count = ri(effLine.count[0], effLine.count[1]);
-  for (let i = 0; i < count; i++) {
+  const standCount = ri(12, 16);
+  for (let i = 0; i < standCount; i++) {
     const type = pick(effLine.pool);
-    const side = i % 2;
     B.npcs.push({
       type, str: NPCS[type].str, run: NPCS[type].run * (0.9 + effLine.mul * 0.1),
-      x: side ? 1200 : 80, state: 'wait', target: null, seatIdx: null,
-      dir: side ? -1 : 1, seed: rnd(0, 6), side, arrived: false, look: ART.makeLook(type),
+      x: 235 + (i + 0.5) / standCount * 820 + rnd(-14, 14), y: AISLE_Y + rnd(-4, 12),
+      state: 'stand', target: null, seatIdx: null,
+      dir: Math.random() < 0.5 ? -1 : 1, seed: rnd(0, 6), arrived: false, look: ART.makeLook(type),
     });
   }
+  B.platformCrowd = ri(3, 7);
   B.phase = 'arrive'; B.phaseT = 0;
   const stName = B.mode === 'level' ? line.stations[B.station] : effLine.stations[B.station % effLine.stations.length];
   B.stationName = stName;
@@ -488,22 +489,19 @@ function openDoors() {
       s.occ = null; s.glow = 1;
     }
   });
-  // NPC 选座
+  // NPC 选座：多人冲向同几个空座（真实抢座），没有空座的继续站着
   const empties = B.seats.map((s, i) => ({ s, i })).filter(o => !o.s.occ);
-  const sorted = B.npcs.slice().sort((a, b) => b.str - a.str);
-  const taken = new Set();
-  sorted.forEach(n => {
+  B.npcs.forEach(n => {
+    if (!empties.length) { n.state = 'stand'; n.target = null; return; }
     let best = null, bestScore = -1e9;
     empties.forEach(({ s, i }) => {
-      if (taken.has(i)) return;
-      let v = SEAT_VALUE[s.type] * 2 - Math.abs(n.x - s.x) * 0.06 + rnd(0, 14);
+      let v = SEAT_VALUE[s.type] * 2 - Math.abs(n.x - s.x) * 0.05 + rnd(0, 16);
       if (n.type === 'granny' && s.type === 'priority') v += 70;
       if (n.type === 'master' && s.type === 'golden') v += 90;
       if (n.type === 'veteran' && s.type === 'golden') v += 40;
       if (v > bestScore) { bestScore = v; best = i; }
     });
-    if (best != null) { taken.add(best); n.target = best; n.state = 'run'; n.dir = B.seats[best].x > n.x ? 1 : -1; }
-    else { n.state = 'sad'; }
+    n.target = best; n.state = 'run'; n.arrived = false; n.dir = B.seats[best].x > n.x ? 1 : -1;
   });
   // 玩家冲向目标
   if (B.target != null && !B.seats[B.target].occ) {
@@ -552,9 +550,9 @@ function endContest(playerWin) {
   B.contest = null;
   $('#tap-btn').classList.add('hidden');
   if (playerWin) {
-    npc.state = 'sad'; npc.x = s.x + 70; npc.dir = -1;
+    npc.x = s.x + 70; npc.dir = -1; retarget(npc);
     B.player.state = 'sit'; B.player.seatIdx = ct.seatIdx;
-    s.occ = { type: 'player', seed: B.player.seed };
+    s.occ = { type: 'player', seed: B.player.seed, expr: B.player.expr };
     winSeat(ct.seatIdx, true);
     B.contestWins++; SV.stats.contest++;
     if (npc.type === 'strongman') SV.stats.strongman++;
@@ -570,7 +568,7 @@ function endContest(playerWin) {
     addText(s.x, SEAT_Y - 140, '被挤开了…', '#ff5a4e');
     AU.sfx('lose');
   }
-  B.phase = 'settle'; B.phaseT = 0;
+  B.phase = 'rush'; B.phaseT = 0;
   updateHUD();
 }
 function winSeat(idx, contested) {
@@ -587,17 +585,60 @@ function winSeat(idx, contested) {
 function playerSit(idx) {
   const s = B.seats[idx];
   B.player.state = 'sit'; B.player.seatIdx = idx; B.player.x = s.x;
-  s.occ = { type: 'player', seed: B.player.seed };
+  s.occ = { type: 'player', seed: B.player.seed, expr: B.player.expr };
   winSeat(idx, false);
   AU.sfx('sit');
-  B.phase = 'settle'; B.phaseT = 0;
   updateHUD();
 }
 function npcSit(n, idx) {
   const s = B.seats[idx];
-  n.state = 'sit'; n.seatIdx = idx; n.x = s.x;
+  n.state = 'sit'; n.seatIdx = idx; n.x = s.x; n.y = AISLE_Y;
   s.occ = { type: n.type, seed: n.seed, look: n.look };
   AU.sfx('sit');
+}
+// NPC 之间抢座：输家重新找空座，直到坐满
+function retarget(n) {
+  const free = B.seats.map((s, i) => ({ s, i })).filter(o => !o.s.occ && B.target !== o.i
+    && !B.duels.some(d => d.seatIdx === o.i)
+    && !B.npcs.some(m => m !== n && m.target === o.i && (m.state === 'run' || m.state === 'push')));
+  if (free.length) { const f = pick(free); n.target = f.i; n.state = 'run'; n.arrived = false; n.dir = f.s.x > n.x ? 1 : -1; }
+  else { n.state = 'stand'; n.target = null; n.dir = Math.random() < 0.5 ? -1 : 1; claimStandSpot(n); }
+}
+// 站立的乘客分散到过道两侧，避免叠在一起挡住 seated 乘客
+function claimStandSpot(n) {
+  const taken = B.npcs.filter(m => m !== n && m.state === 'stand').map(m => m.x);
+  const lo = 248, hi = 1032, slots = 16;
+  let best = null, bd = 1e9;
+  for (let k = 0; k < slots; k++) {
+    const x = lo + (k + 0.5) / slots * (hi - lo);
+    if (taken.some(tx => Math.abs(tx - x) < 42)) continue;
+    const d = Math.abs(x - n.x);
+    if (d < bd) { bd = d; best = x; }
+  }
+  if (best != null) n.x = best;
+  n.y = AISLE_Y + rnd(-3, 9);
+}
+function startDuel(idx, arr) {
+  const s = B.seats[idx];
+  arr.forEach((n, k) => { n.state = 'push'; n.arrived = true; n.x = s.x + (k - (arr.length - 1) / 2) * 36; n.dir = n.x <= s.x ? 1 : -1; n.y = AISLE_Y; });
+  B.duels.push({ seatIdx: idx, npcs: arr.slice(), t: 0, dur: 0.5 + Math.random() * 0.35 });
+  AU.sfx('contest');
+}
+function resolveDuels(dt) {
+  for (let i = B.duels.length - 1; i >= 0; i--) {
+    const d = B.duels[i]; d.t += dt;
+    if (d.t < d.dur) continue;
+    const s = B.seats[d.seatIdx];
+    if (s.occ) { d.npcs.forEach(n => { if (n.state === 'push') retarget(n); }); }
+    else {
+      let win = d.npcs[0], best = -1;
+      d.npcs.forEach(n => { const sc = n.str + rnd(0, 28); if (sc > best) { best = sc; win = n; } });
+      npcSit(win, d.seatIdx);
+      addText(s.x, SEAT_Y - 150, NPCS[win.type].name + ' 抢到了', '#7ce8d4');
+      d.npcs.forEach(n => { if (n !== win) retarget(n); });
+    }
+    B.duels.splice(i, 1);
+  }
 }
 function update(dt) {
   if (B.over) return;
@@ -680,8 +721,11 @@ function updateRush(dt) {
       if (ct && ct.seatIdx === B.target) { pl.state = 'push'; pl.x = tx - 40; pl.dir = 1; }
       else if (!s.occ) {
         const rival = B.npcs.find(n => n.target === B.target && (n.state === 'run' || n.state === 'push'));
-        if (rival) startContest(B.target, rival, 'p');
-        else playerSit(B.target);
+        if (rival) {
+          const duel = B.duels.find(x => x.seatIdx === B.target);
+          if (duel) { duel.npcs.forEach(m => { if (m !== rival) retarget(m); }); B.duels.splice(B.duels.indexOf(duel), 1); }
+          startContest(B.target, rival, 'p');
+        } else playerSit(B.target);
       } else {
         pl.state = 'sad';
         addText(pl.x, AISLE_Y - 140, '慢了一步！', '#ff5a4e');
@@ -691,29 +735,26 @@ function updateRush(dt) {
       }
     } else pl.x += Math.sign(d) * step;
   }
-  // NPC 移动
+  // NPC 移动与抢座（多人争同一座则互抢）
   B.npcs.forEach(n => {
     if (n.state !== 'run') return;
     const tx = B.seats[n.target].x;
     const d = tx - n.x;
     n.dir = d > 0 ? 1 : -1;
     const step = n.run * dt;
-    if (Math.abs(d) <= step + 4) {
-      n.x = tx; n.arrived = true;
-      const s = B.seats[n.target];
-      if (ct && ct.seatIdx === n.target) { n.state = 'push'; n.x = tx + 40; n.dir = -1; }
-      else if (!s.occ) {
-        if (B.target === n.target && (pl.state === 'run' || pl.state === 'push' || pl.state === 'stand')) {
-          startContest(n.target, n, 'n');
-        } else npcSit(n, n.target);
-      } else {
-        // 座位被占，重新找
-        const free = B.seats.map((ss, i) => ({ ss, i })).filter(o => !o.ss.occ && !B.npcs.some(m => m !== n && m.target === o.i && (m.state === 'run' || m.state === 'sit' || m.state === 'push')) && B.target !== o.i);
-        if (free.length) { const f = pick(free); n.target = f.i; n.dir = f.ss.x > n.x ? 1 : -1; }
-        else { n.state = 'sad'; n.target = null; }
-      }
-    } else n.x += Math.sign(d) * step;
+    if (Math.abs(d) > step + 4) { n.x += Math.sign(d) * step; return; }
+    n.x = tx; n.arrived = true; n.y = AISLE_Y;
+    const s = B.seats[n.target];
+    if (s.occ) { retarget(n); return; }
+    if (ct && ct.seatIdx === n.target) { retarget(n); return; }
+    const duel = B.duels.find(x => x.seatIdx === n.target);
+    if (duel) { duel.npcs.push(n); n.state = 'push'; n.x = tx + (duel.npcs.length - 2) * 32; n.dir = -1; return; }
+    if (B.target === n.target && (pl.state === 'run' || pl.state === 'push' || pl.state === 'stand')) { startContest(n.target, n, 'n'); return; }
+    const rivals = B.npcs.filter(m => m !== n && m.target === n.target && (m.state === 'run' || m.state === 'push'));
+    if (rivals.length) startDuel(n.target, [n].concat(rivals.filter(m => m.arrived)));
+    else npcSit(n, n.target);
   });
+  resolveDuels(dt);
   // 对抗进行
   if (ct) {
     ct.time -= dt;
@@ -726,17 +767,15 @@ function updateRush(dt) {
     if (ct.nProg >= 100) endContest(false);
     else if (ct.time <= 0) endContest(ct.pProg >= ct.nProg);
   } else {
-    // 无对抗时的收尾
-    const allDone = B.npcs.every(n => n.state !== 'run' && n.state !== 'wait');
+    // 无玩家对抗：等人群把空座抢完（或都站定）再结算
+    const crowdActive = B.duels.length > 0 || B.npcs.some(n => n.state === 'run' || n.state === 'push');
     const playerDone = pl.state === 'sit' || pl.state === 'sad' || pl.state === 'stand';
     if (B.phase === 'rush') {
-      if (pl.state === 'sit') { /* playerSit 已切 settle */ }
-      else if (allDone && playerDone) {
+      if (!crowdActive && playerDone) {
         B.rushGrace += dt;
-        if (B.rushGrace > 1.2) { B.phase = 'settle'; B.phaseT = 0; updateHUD(); }
+        if (B.rushGrace > 0.9) { B.phase = 'settle'; B.phaseT = 0; updateHUD(); }
       } else B.rushGrace = 0;
-      // 玩家站着不选座超时
-      if (B.phaseT > 8 && pl.state !== 'run') { B.phase = 'settle'; B.phaseT = 0; updateHUD(); }
+      if (B.phaseT > 14) { B.phase = 'settle'; B.phaseT = 0; updateHUD(); }
     }
   }
 }
@@ -842,12 +881,11 @@ function render() {
   cx.save();
   if (B.shake > 0) cx.translate(rnd(-B.shake, B.shake) * 0.5, rnd(-B.shake, B.shake) * 0.5);
   const stopped = ['scan', 'doors', 'rush', 'contest', 'settle'].includes(B.phase);
-  const waiters = B.npcs.filter(n => n.state === 'wait').length;
   ART.carriage(cx, W, H, B.t, {
     door: B.door, scroll: B.scroll, stopped, night: B.line.night,
     lineCol: B.line.color, sway: B.trainSpd / 380,
     led: '下一站：' + (B.stationName || ''), stationName: B.stationName,
-    stationIdx: B.station % 8, platformCrowd: stopped ? waiters : 0,
+    stationIdx: B.station % 8, platformCrowd: stopped ? (B.platformCrowd || 0) : 0,
   });
   // 座位
   B.seats.forEach((s, i) => {
@@ -870,7 +908,7 @@ function render() {
   B.seats.forEach((s, i) => {
     if (!s.occ) return;
     cx.save(); cx.translate(s.x, SIT_Y);
-    if (s.occ.type === 'player') ART.person(cx, 'player', B.t + s.occ.seed, { pose: 'sit', seed: s.occ.seed });
+    if (s.occ.type === 'player') ART.person(cx, 'player', B.t + s.occ.seed, { pose: 'sit', seed: s.occ.seed, expr: s.occ.expr });
     else ART.person(cx, s.occ.type, B.t + s.occ.seed, { pose: 'sit', seed: s.occ.seed, fidget: s.occ.fidget && B.phase === 'scan', lookDoor: s.x < 640 ? -1 : 1, look: s.occ.look });
     cx.restore();
   });
@@ -880,25 +918,26 @@ function render() {
     ART.person(cx, e.type, B.t + e.seed, { pose: 'exit', dir: e.dir, flip: e.dir < 0, seed: e.seed, look: e.look });
     cx.restore();
   });
-  // 站立 / 跑动 NPC
-  B.npcs.forEach(n => {
-    if (n.state === 'wait' || n.state === 'sit') return;
-    cx.save(); cx.translate(n.x, AISLE_Y);
-    const pose = n.state === 'run' ? 'run' : n.state === 'push' ? 'push' : 'sad';
-    ART.person(cx, n.type, B.t + n.seed, { pose, dir: n.dir, flip: n.dir < 0 && pose === 'run', seed: n.seed, look: n.look });
+  // 站立 / 跑动 / 互抢 NPC（按纵深排序）
+  B.npcs.slice().sort((a, b) => (a.y || AISLE_Y) - (b.y || AISLE_Y)).forEach(n => {
+    if (n.state === 'sit') return;
+    const ny = n.y || AISLE_Y;
+    cx.save(); cx.translate(n.x, ny);
+    const pose = n.state === 'run' ? 'run' : n.state === 'push' ? 'push' : n.state === 'sad' ? 'sad' : 'stand';
+    ART.person(cx, n.type, B.t + n.seed, { pose, dir: n.dir, flip: n.dir < 0 && pose === 'run', seed: n.seed, look: n.look, strap: n.state === 'stand' });
     cx.restore();
     if (n.state === 'push' || n.state === 'run') {
       cx.font = 'bold 15px "ZCOOL KuaiLe","Microsoft YaHei",sans-serif';
       cx.textAlign = 'center'; cx.lineWidth = 4; cx.strokeStyle = ART.INK;
-      cx.strokeText(NPCS[n.type].name, n.x, AISLE_Y - 168);
-      cx.fillStyle = '#fff'; cx.fillText(NPCS[n.type].name, n.x, AISLE_Y - 168);
+      cx.strokeText(NPCS[n.type].name, n.x, ny - 168);
+      cx.fillStyle = '#fff'; cx.fillText(NPCS[n.type].name, n.x, ny - 168);
     }
   });
   // 玩家
   const pl = B.player;
   if (pl.state !== 'sit') {
     cx.save(); cx.translate(pl.x, AISLE_Y);
-    ART.person(cx, 'player', B.t + pl.seed, { pose: pl.state === 'stand' ? 'stand' : pl.state, dir: pl.dir, flip: pl.dir < 0 && pl.state === 'run', seed: pl.seed });
+    ART.person(cx, 'player', B.t + pl.seed, { pose: pl.state === 'stand' ? 'stand' : pl.state, dir: pl.dir, flip: pl.dir < 0 && pl.state === 'run', seed: pl.seed, expr: pl.expr });
     cx.restore();
     cx.font = 'bold 16px "ZCOOL KuaiLe","Microsoft YaHei",sans-serif';
     cx.textAlign = 'center'; cx.lineWidth = 4; cx.strokeStyle = ART.INK;
