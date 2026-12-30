@@ -269,7 +269,7 @@ const AU = (() => {
     if (a.bgm === id) a.bgm = null;
     for (const k in a.sfx) if (a.sfx[k] === id) delete a.sfx[k];
     tracks.delete(id);
-    if (prevId === id) { prevSrc = null; prevId = null; }
+    if (prevId === id) { try { prevSrc.stop(); } catch (e) {} prevSrc = null; prevId = null; }
     persist(); dbDel(id).catch(() => {}); startBgm(); refreshAudioUI();
   }
   function resetAudio() { const a = A(); a.bgm = null; a.sfx = {}; persist(); stopPreview(); startBgm(); refreshAudioUI(); }
