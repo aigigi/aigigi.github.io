@@ -6,7 +6,7 @@
 <title>地铁抢座大作战 · Subway Seat Rush</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=0.0.5-b2">
+<link rel="stylesheet" href="style.css?v=0.0.6">
 </head>
 <body>
 <div id="app">
@@ -48,9 +48,8 @@
       <button class="cat-btn" id="btn-shop"><canvas width="72" height="72" data-icon="shop"></canvas><span>升级商店</span></button>
       <button class="cat-btn" id="btn-ach"><canvas width="72" height="72" data-icon="trophy"></canvas><span>成就</span></button>
       <button class="cat-btn" id="btn-help"><canvas width="72" height="72" data-icon="help"></canvas><span>帮助</span></button>
-      <button class="cat-btn" id="btn-audio"><canvas width="72" height="72" data-icon="audio"></canvas><span>声音工坊</span></button>
     </div>
-    <span class="ver-tag">v0.0.5</span>
+    <span class="ver-tag">v0.0.6</span>
   </section>
 
   <!-- ============ 线路选择 ============ -->
@@ -143,7 +142,6 @@
           <h2>休息一下</h2>
           <button class="candy-btn coral" id="btn-resume">继续游戏</button>
           <button class="candy-btn teal" id="btn-restart-pause">重新开始</button>
-          <button class="candy-btn cream" id="btn-audio-pause">声音工坊</button>
           <button class="candy-btn cream" id="btn-quit-pause">退出车厢</button>
         </div>
       </div>
@@ -185,43 +183,9 @@
     </div>
   </div>
 
-  <!-- ============ 声音工坊 ============ -->
-  <div id="modal-audio" class="overlay hidden">
-    <div class="panel audio-panel">
-      <h2>声音工坊</h2>
-      <p class="au-tip">导入你自己的音频文件，替换背景音乐或任意音效。支持 mp3 / wav / ogg / m4a / flac 等浏览器可解码格式，导入后自动保存在本机，下次打开仍在。</p>
-      <div class="au-drop" id="audio-drop">
-        <svg viewBox="0 0 24 24" class="au-drop-ic"><path d="M12 3 v10 M8 9 l4 4 4 -4" fill="none" stroke="#2bb39c" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 15 v3 a2 2 0 0 0 2 2 h12 a2 2 0 0 0 2 -2 v-3" fill="none" stroke="#33323e" stroke-width="2.6" stroke-linecap="round"/></svg>
-        <b>点击选择 / 拖拽音频到此处</b>
-        <span>可一次导入多个文件</span>
-        <input type="file" id="audio-file" accept="audio/*,.mp3,.wav,.ogg,.oga,.m4a,.aac,.flac,.opus,.webm,.aiff,.aif" multiple hidden>
-      </div>
-      <div class="au-mix">
-        <div class="au-mix-row">
-          <span class="au-lab">背景音乐</span>
-          <span class="au-bgm-name" id="bgm-name">内置合成音乐</span>
-          <button class="au-mini" id="btn-bgm-synth">恢复内置</button>
-        </div>
-        <div class="au-mix-row">
-          <span class="au-lab">音乐音量</span>
-          <input type="range" id="vol-music" min="0" max="0.6" step="0.01">
-          <button class="au-mini au-mute" id="btn-audio-mute">静音</button>
-        </div>
-        <div class="au-mix-row">
-          <span class="au-lab">音效音量</span>
-          <input type="range" id="vol-sfx" min="0" max="1" step="0.01">
-          <button class="au-mini" id="btn-audio-reset">全部恢复内置</button>
-        </div>
-      </div>
-      <div class="au-custom" id="au-custom"></div>
-      <div class="au-list" id="audio-list"></div>
-      <button class="candy-btn coral" id="btn-audio-close">完成</button>
-    </div>
-  </div>
-
   <div id="toast" class="hidden"></div>
 </div>
-<script src="art.js?v=0.0.5-b2"></script>
-<script src="game.js?v=0.0.5-b2"></script>
+<script src="art.js?v=0.0.6"></script>
+<script src="game.js?v=0.0.6"></script>
 </body>
 </html>

@@ -1,0 +1,24 @@
+{
+  "bgm": null,
+  "sfx": {
+    "click": null,
+    "tap": null,
+    "perfect": null,
+    "scan": null,
+    "door": null,
+    "brake": null,
+    "depart": null,
+    "sit": null,
+    "winseat": null,
+    "lose": null,
+    "coin": null,
+    "predict": null,
+    "bad": null,
+    "contest": null,
+    "star": null,
+    "error": null,
+    "unlock": null,
+    "win": null,
+    "loselevel": null
+  }
+}

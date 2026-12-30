@@ -6,7 +6,6 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const rnd = (a, b) => a + Math.random() * (b - a);
 const ri = (a, b) => Math.floor(rnd(a, b + 1));
 const pick = arr => arr[ri(0, arr.length - 1)];
-const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 /* ---------- 存档 ---------- */
 const SAVE_KEY = 'subway-seat-rush-v1';
@@ -22,7 +21,6 @@ try { Object.assign(SV, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } c
 if (SV.ver !== 2) { SV.stars = {}; SV.ver = 2; }
 SV.upg = Object.assign(defaultSave().upg, SV.upg);
 SV.stats = Object.assign(defaultSave().stats, SV.stats);
-SV.audio = Object.assign({ bgm: null, sfx: {}, musicVol: 0.13, sfxVol: 0.5 }, SV.audio);
 const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SV)); } catch (e) { /* 隐私模式 */ } };
 
 /* ---------- 数据 ---------- */
@@ -103,8 +101,8 @@ const AU = (() => {
     if (!AC) return;
     ctx = new AC();
     master = ctx.createGain(); master.gain.value = SV.mute ? 0 : 1; master.connect(ctx.destination);
-    musicGain = ctx.createGain(); musicGain.gain.value = A().musicVol; musicGain.connect(master);
-    sfxGain = ctx.createGain(); sfxGain.gain.value = A().sfxVol; sfxGain.connect(master);
+    musicGain = ctx.createGain(); musicGain.gain.value = 0.13; musicGain.connect(master);
+    sfxGain = ctx.createGain(); sfxGain.gain.value = 0.5; sfxGain.connect(master);
     nextT = ctx.currentTime + 0.1;
     timer = setInterval(schedule, 110);
     startBgm();
@@ -149,8 +147,8 @@ const AU = (() => {
     const t = ctx.currentTime;
     if (last[name] && t - last[name] < 0.05) return;
     last[name] = t;
-    const cid = A().sfx[name];
-    if (cid && tracks.has(cid)) { playBuf(tracks.get(cid).buf, sfxGain, false, 1); return; }
+    const ab = assets.sfx[name];
+    if (ab) { playBuf(ab, sfxGain, false, 1); return; }
     switch (name) {
       case 'click': pluck(660, t, 0.08, sfxGain, 'triangle', 0.3); break;
       case 'tap': pluck(300 + Math.min(12, (B && B.contest ? B.contest.combo : 0)) * 30, t, 0.06, sfxGain, 'square', 0.14); noise(t, 0.04, 0.1, 900); break;
@@ -173,31 +171,10 @@ const AU = (() => {
       case 'loselevel': [392, 330, 262, 196].forEach((fr, i) => pluck(fr, t + i * 0.16, 0.3, sfxGain, 'triangle', 0.3)); break;
     }
   }
-  // ---- 导入音频：任意浏览器可解码的文件 → 背景音乐 / 音效槽 ----
-  const tracks = new Map();
-  let bgmSrc = null, prevSrc = null, prevId = null, changeCb = null, offCtx = null;
-  function A() { return (SV.audio = SV.audio || { bgm: null, sfx: {}, musicVol: 0.13, sfxVol: 0.5 }); }
-  function refreshAudioUI() { if (changeCb) changeCb(); }
-  function db() {
-    return new Promise((res, rej) => {
-      if (!window.indexedDB) return rej(new Error('indexedDB unavailable'));
-      const rq = indexedDB.open('sr-audio', 1);
-      rq.onupgradeneeded = () => { rq.result.createObjectStore('tracks', { keyPath: 'id' }); };
-      rq.onsuccess = () => res(rq.result);
-      rq.onerror = () => rej(rq.error);
-    });
-  }
-  function dbTx(mode, fn) {
-    return db().then(d => new Promise((res, rej) => {
-      const tx = d.transaction('tracks', mode);
-      const out = fn(tx.objectStore('tracks'));
-      tx.oncomplete = () => { d.close(); res(out && out.result !== undefined ? out.result : out); };
-      tx.onerror = () => { d.close(); rej(tx.error); };
-    }));
-  }
-  const dbPut = rec => dbTx('readwrite', st => st.put(rec));
-  const dbDel = id => dbTx('readwrite', st => st.delete(id));
-  const dbAll = () => dbTx('readonly', st => st.getAll());
+  // ---- 作者侧音频资产：audio/manifest.json 声明的文件 → 背景音乐 / 音效 ----
+  const ASSET_V = '0.0.6';
+  const assets = { bgm: null, sfx: {} };
+  let bgmSrc = null, offCtx = null;
   function decode(ab) {
     let c = ctx;
     if (!c) {
@@ -210,91 +187,93 @@ const AU = (() => {
       if (p && p.then) p.then(res, rej);
     });
   }
-  function playBuf(buf, dest, loop, vol, onended) {
+  function playBuf(buf, dest, loop, vol) {
     const src = ctx.createBufferSource(); src.buffer = buf; src.loop = !!loop;
     const g = ctx.createGain(); g.gain.value = vol == null ? 1 : vol;
     src.connect(g); g.connect(dest);
-    if (onended) src.onended = onended;
     src.start();
     return src;
-  }
-  async function importFiles(files) {
-    init();
-    if (!ctx) { toast('当前浏览器不支持 Web Audio，无法导入'); return { ok: 0, fail: 0 }; }
-    if (ctx.state === 'suspended') ctx.resume();
-    let ok = 0, fail = 0;
-    for (const file of Array.from(files)) {
-      try {
-        const ab = await file.arrayBuffer();
-        const buf = await decode(ab.slice(0));
-        const id = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-        const rec = { id, name: file.name, type: file.type || 'audio', size: file.size, dur: buf.duration, data: ab };
-        tracks.set(id, Object.assign({}, rec, { buf }));
-        await dbPut(rec).catch(() => {});
-        ok++;
-      } catch (e) { fail++; }
-    }
-    if (ok) toast('导入成功 ' + ok + ' 个音频' + (fail ? '，' + fail + ' 个无法解码' : ''));
-    else if (fail) toast('这些文件无法解码，试试 mp3 / wav / ogg / m4a');
-    refreshAudioUI();
-    return { ok, fail };
   }
   function startBgm() {
     if (!ctx) return;
     if (bgmSrc) { try { bgmSrc.stop(); } catch (e) {} bgmSrc = null; }
-    const t = A().bgm && tracks.get(A().bgm);
-    if (t) bgmSrc = playBuf(t.buf, musicGain, true, 1);
+    if (assets.bgm) bgmSrc = playBuf(assets.bgm, musicGain, true, 1);
     else nextT = ctx.currentTime + 0.1;
   }
-  function setBgm(id) { A().bgm = id || null; persist(); startBgm(); refreshAudioUI(); }
-  function setSfx(slot, id) { const a = A(); if (id) a.sfx[slot] = id; else delete a.sfx[slot]; persist(); refreshAudioUI(); }
-  function preview(id) {
-    init(); if (!ctx) return null;
-    if (ctx.state === 'suspended') ctx.resume();
-    if (prevSrc) {
-      const was = prevId;
-      try { prevSrc.stop(); } catch (e) {}
-      prevSrc = null; prevId = null;
-      if (was === id) { refreshAudioUI(); return null; }
-    }
-    const t = tracks.get(id); if (!t) return null;
-    prevId = id;
-    prevSrc = playBuf(t.buf, sfxGain, false, 1, () => { if (prevId === id) { prevId = null; prevSrc = null; refreshAudioUI(); } });
-    refreshAudioUI();
-    return id;
+  async function fetchBuf(rel) {
+    const r = await fetch('audio/' + rel + '?v=' + ASSET_V);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return decode(await r.arrayBuffer());
   }
-  function stopPreview() { if (prevSrc) { try { prevSrc.stop(); } catch (e) {} } prevSrc = null; prevId = null; refreshAudioUI(); }
-  function removeTrack(id) {
-    const a = A();
-    if (a.bgm === id) a.bgm = null;
-    for (const k in a.sfx) if (a.sfx[k] === id) delete a.sfx[k];
-    tracks.delete(id);
-    if (prevId === id) { try { prevSrc.stop(); } catch (e) {} prevSrc = null; prevId = null; }
-    persist(); dbDel(id).catch(() => {}); startBgm(); refreshAudioUI();
-  }
-  function resetAudio() { const a = A(); a.bgm = null; a.sfx = {}; persist(); stopPreview(); startBgm(); refreshAudioUI(); }
-  function setMusicVol(v) { A().musicVol = v; if (musicGain) musicGain.gain.value = v; persist(); }
-  function setSfxVol(v) { A().sfxVol = v; if (sfxGain) sfxGain.gain.value = v; persist(); }
-  async function loadTracks() {
+  async function loadAssets() {
+    let man = null;
     try {
-      const recs = await dbAll();
-      for (const r of recs || []) { try { const buf = await decode(r.data.slice(0)); tracks.set(r.id, Object.assign({}, r, { buf })); } catch (e) {} }
-    } catch (e) { /* 无 IndexedDB 时仅本次会话可用 */ }
-    if (musicGain) musicGain.gain.value = A().musicVol;
-    if (sfxGain) sfxGain.gain.value = A().sfxVol;
+      const r = await fetch('audio/manifest.json?v=' + ASSET_V);
+      if (r.ok) man = await r.json();
+    } catch (e) { man = null; }
+    if (man && man.bgm) { try { assets.bgm = await fetchBuf(man.bgm); } catch (e) { assets.bgm = null; } }
+    if (man && man.sfx) {
+      for (const name of Object.keys(man.sfx)) {
+        const rel = man.sfx[name];
+        if (!rel) continue;
+        try { assets.sfx[name] = await fetchBuf(rel); } catch (e) { /* 缺文件则保留合成音 */ }
+      }
+    }
     startBgm();
-    refreshAudioUI();
+    return { bgm: !!assets.bgm, sfx: Object.keys(assets.sfx).length };
   }
   function setMute(m) { if (master) master.gain.value = m ? 0 : 1; }
   return {
-    init, sfx, setMute, importFiles, preview, stopPreview, setBgm, setSfx, removeTrack,
-    resetAudio, setMusicVol, setSfxVol, loadTracks, startBgm,
-    onChange(cb) { changeCb = cb; }, tracks, prefs: A,
-    get previewId() { return prevId; },
+    init, sfx, setMute, loadAssets, startBgm, assets,
     get bgmOn() { return !!bgmSrc; },
     get ctxState() { return ctx ? ctx.state : 'none'; },
     get _io() { return { ctx, master, musicGain, sfxGain }; },
   };
+})();
+
+/* ---------- 到站语音播报（中文 TTS） ---------- */
+const VOICE = (() => {
+  const synth = window.speechSynthesis || null;
+  let voice = null;
+  function pickVoice() {
+    if (!synth) return null;
+    const vs = synth.getVoices();
+    if (!vs || !vs.length) return null;
+    const zh = vs.filter(v => /^zh|cmn/i.test(v.lang) || /Chinese|中文|普通话/i.test(v.name));
+    return zh.find(v => /Xiaoxiao|Huihui|Yaoyao|Kangkang|Tingting|Meijia|Yunxi|Xiaoyi/i.test(v.name))
+      || zh.find(v => /zh-CN|zh_CN|cmn-Hans/i.test(v.lang)) || zh[0] || null;
+  }
+  function init() {
+    if (!synth) return;
+    voice = pickVoice();
+    if (!voice) synth.addEventListener('voiceschanged', () => { voice = pickVoice(); }, { once: true });
+  }
+  function speak(text) {
+    if (!synth || SV.mute || !text) return false;
+    if (!voice) voice = pickVoice();
+    try {
+      synth.cancel();
+      const u = new SpeechSynthesisUtterance(text);
+      u.lang = 'zh-CN'; if (voice) u.voice = voice;
+      u.rate = 1.02; u.pitch = 1; u.volume = 1;
+      synth.speak(u);
+      return true;
+    } catch (e) { return false; }
+  }
+  function announce(cur, next, terminal) {
+    const txt = terminal
+      ? cur + '站到了，本次列车终点站，请下车的乘客带好随身物品。'
+      : next ? cur + '站到了，下一站，' + next + '。' : cur + '站到了。';
+    return speak(txt);
+  }
+  function depart(next, terminal) {
+    const txt = terminal || !next
+      ? '本次列车已到达终点站，感谢您的乘坐，再见。'
+      : '列车运行前方是' + next + '站，请下车的乘客提前做好准备。';
+    return speak(txt);
+  }
+  function stop() { if (synth) { try { synth.cancel(); } catch (e) {} } }
+  return { init, speak, announce, depart, stop, get available() { return !!synth; }, get voiceName() { return voice ? voice.name : null; }, get speaking() { return !!synth && synth.speaking; } };
 })();
 
 /* ---------- 屏幕管理 ---------- */
@@ -489,6 +468,14 @@ function startBattle(opt) {
   if (window.innerHeight > window.innerWidth && window.innerWidth < 820) $('#rotate-hint').classList.remove('hidden');
   startStation(true);
 }
+function nextStationInfo() {
+  const ni = B.station + 1;
+  if (B.mode === 'level') {
+    return { next: ni < B.line.stations.length ? B.line.stations[ni] : null, terminal: ni >= B.line.stations.length };
+  }
+  const eff = LINES[Math.min(LINES.length - 1, Math.floor(ni / 2))];
+  return { next: eff.stations[ni % eff.stations.length], terminal: false };
+}
 function startStation(first) {
   const line = B.line;
   // 玩家让出上一站座位
@@ -522,6 +509,8 @@ function startStation(first) {
   B.stationName = stName;
   banner(stName + ' 到了');
   AU.sfx('brake');
+  const nx = nextStationInfo();
+  VOICE.announce(stName, nx.next, nx.terminal);
   updateHUD();
 }
 function banner(txt) {
@@ -823,7 +812,12 @@ function update(dt) {
       updateRush(dt);
       break;
     case 'settle':
-      if (B.phaseT >= 1.7) { B.phase = 'depart'; B.phaseT = 0; AU.sfx('depart'); updateHUD(); }
+      if (B.phaseT >= 1.7) {
+        B.phase = 'depart'; B.phaseT = 0; AU.sfx('depart');
+        const nx = nextStationInfo();
+        VOICE.depart(nx.next, nx.terminal);
+        updateHUD();
+      }
       break;
     case 'depart':
       if (B.phaseT >= 1.5) nextStation();
@@ -1134,15 +1128,15 @@ $('#tap-btn').addEventListener('pointerdown', e => { e.preventDefault(); AU.init
 $('#btn-speed').onclick = () => { B.speed = B.speed === 1 ? 2 : 1; $('#btn-speed').textContent = B.speed + '×'; AU.sfx('click'); };
 $('#btn-pause').onclick = () => { B.paused = true; $('#overlay-pause').classList.remove('hidden'); AU.sfx('click'); };
 $('#btn-resume').onclick = () => { B.paused = false; $('#overlay-pause').classList.add('hidden'); AU.sfx('click'); };
-$('#btn-restart-pause').onclick = () => { AU.sfx('click'); startBattle({ mode: B.mode, li: B.li }); };
-$('#btn-quit-pause').onclick = () => { AU.sfx('click'); const m = B.mode; B = null; show(m === 'level' ? 'levels' : 'menu'); };
-$('#btn-result-map').onclick = () => { AU.sfx('click'); const m = B.mode; B = null; show(m === 'level' ? 'levels' : 'menu'); };
-$('#btn-result-retry').onclick = () => { AU.sfx('click'); startBattle({ mode: B.mode, li: B.li }); };
-$('#btn-result-next').onclick = () => { AU.sfx('click'); startBattle({ mode: 'level', li: B.li + 1 }); };
+$('#btn-restart-pause').onclick = () => { AU.sfx('click'); VOICE.stop(); startBattle({ mode: B.mode, li: B.li }); };
+$('#btn-quit-pause').onclick = () => { AU.sfx('click'); VOICE.stop(); const m = B.mode; B = null; show(m === 'level' ? 'levels' : 'menu'); };
+$('#btn-result-map').onclick = () => { AU.sfx('click'); VOICE.stop(); const m = B.mode; B = null; show(m === 'level' ? 'levels' : 'menu'); };
+$('#btn-result-retry').onclick = () => { AU.sfx('click'); VOICE.stop(); startBattle({ mode: B.mode, li: B.li }); };
+$('#btn-result-next').onclick = () => { AU.sfx('click'); VOICE.stop(); startBattle({ mode: 'level', li: B.li + 1 }); };
 $('#btn-rotate-ok').onclick = () => $('#rotate-hint').classList.add('hidden');
 document.addEventListener('keydown', e => {
   if (screen !== 'battle' || !B) return;
-  if (!$('#modal-audio').classList.contains('hidden') || !$('#modal-help').classList.contains('hidden')) return;
+  if (!$('#modal-help').classList.contains('hidden')) return;
   if (e.key >= '1' && e.key <= '8') { markSeat(+e.key - 1); return; }
   if (e.key === 's' || e.key === 'S') { doScan(); return; }
   if (e.key === ' ') {
@@ -1156,7 +1150,7 @@ document.addEventListener('keydown', e => {
 /* ---------- 全局 UI ---------- */
 $$('.mute-btn').forEach(b => b.onclick = () => {
   AU.init(); SV.mute = !SV.mute; persist(); AU.setMute(SV.mute); muteIcon();
-  if (!SV.mute) AU.sfx('click');
+  if (SV.mute) VOICE.stop(); else { VOICE.init(); AU.sfx('click'); }
 });
 $$('.back-btn').forEach(b => b.onclick = () => { AU.sfx('click'); show(b.dataset.back); });
 $('#btn-adventure').onclick = () => { AU.init(); AU.sfx('click'); show('levels'); };
@@ -1167,81 +1161,11 @@ $('#btn-ach').onclick = () => { AU.init(); AU.sfx('click'); show('ach'); };
 $('#btn-help').onclick = () => { AU.init(); AU.sfx('click'); $('#modal-help').classList.remove('hidden'); };
 $('#btn-help-close').onclick = () => { AU.sfx('click'); $('#modal-help').classList.add('hidden'); };
 
-/* ---------- 声音工坊 UI ---------- */
-const SFX_SLOTS = [['click', '点击'], ['tap', '抢座点击'], ['perfect', '完美'], ['scan', '扫描'], ['door', '开门'], ['brake', '进站刹车'], ['depart', '发车'], ['sit', '落座'], ['winseat', '抢座成功'], ['lose', '对抗失败'], ['coin', '金币'], ['predict', '预测成功'], ['bad', '预测失误'], ['contest', '对抗开始'], ['star', '星星'], ['error', '错误'], ['unlock', '解锁'], ['win', '通关'], ['loselevel', '失败']];
-const PLAY_SVG = '<svg viewBox="0 0 24 24"><path d="M8 5 l11 7 -11 7 z" fill="#33323e"/></svg>';
-const STOP_SVG = '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2" fill="#e0603a"/></svg>';
-const TRASH_SVG = '<svg viewBox="0 0 24 24"><path d="M5 7 h14 M9 7 V5 h6 v2 M7 7 l1 13 h8 l1 -13 M10 11 v6 M14 11 v6" fill="none" stroke="#c0392b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-const fmtDur = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
-const fmtSize = b => b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
-function buildAudioPanel() {
-  const list = $('#audio-list'); if (!list) return;
-  const a = AU.prefs();
-  const bt = a.bgm && AU.tracks.get(a.bgm);
-  $('#bgm-name').textContent = bt ? bt.name : '内置合成音乐';
-  $('#btn-bgm-synth').disabled = !a.bgm;
-  $('#vol-music').value = a.musicVol;
-  $('#vol-sfx').value = a.sfxVol;
-  const mb = $('#btn-audio-mute');
-  mb.textContent = SV.mute ? '取消静音' : '静音';
-  mb.classList.toggle('on', SV.mute);
-  const cus = $('#au-custom'); cus.innerHTML = '';
-  for (const [slot, id] of Object.entries(a.sfx)) {
-    const t = AU.tracks.get(id); if (!t) continue;
-    const lab = (SFX_SLOTS.find(s => s[0] === slot) || [slot, slot])[1];
-    const chip = document.createElement('span'); chip.className = 'au-chip';
-    chip.innerHTML = '<span>' + lab + '：' + esc(t.name) + '</span>';
-    const x = document.createElement('button'); x.textContent = '×'; x.title = '恢复该音效为内置';
-    x.onclick = () => { AU.sfx('click'); AU.setSfx(slot, null); };
-    chip.appendChild(x); cus.appendChild(chip);
-  }
-  list.innerHTML = '';
-  if (!AU.tracks.size) { list.innerHTML = '<div class="au-empty">还没有导入音频。点上方虚线框选择文件，或直接把文件拖进来。</div>'; return; }
-  for (const t of AU.tracks.values()) {
-    const row = document.createElement('div'); row.className = 'au-row' + (a.bgm === t.id ? ' is-bgm' : '');
-    const prev = document.createElement('button'); prev.className = 'au-prev round-btn small'; prev.title = '试听';
-    prev.innerHTML = AU.previewId === t.id ? STOP_SVG : PLAY_SVG;
-    prev.onclick = () => { AU.preview(t.id); };
-    const body = document.createElement('div'); body.className = 'au-body';
-    body.innerHTML = '<h3>' + esc(t.name) + '</h3><p>' + fmtDur(t.dur) + ' · ' + fmtSize(t.size) + ' · ' + esc((t.type || 'audio').replace('audio/', '')) + '</p>';
-    const acts = document.createElement('div'); acts.className = 'au-acts';
-    const bgmB = document.createElement('button'); bgmB.className = 'au-mini'; bgmB.textContent = a.bgm === t.id ? '已作BGM' : '设为BGM';
-    bgmB.disabled = a.bgm === t.id;
-    bgmB.onclick = () => { AU.sfx('click'); AU.setBgm(t.id); };
-    const sel = document.createElement('select'); sel.className = 'au-slot'; sel.title = '把此音频设为某个音效';
-    sel.innerHTML = '<option value="">设为音效…</option>' + SFX_SLOTS.map(([k, l]) => '<option value="' + k + '">' + l + '</option>').join('');
-    const cur = Object.keys(a.sfx).find(k => a.sfx[k] === t.id);
-    sel.value = cur || '';
-    sel.onchange = () => { if (cur) AU.setSfx(cur, null); if (sel.value) { AU.setSfx(sel.value, t.id); AU.sfx(sel.value); } else buildAudioPanel(); };
-    const del = document.createElement('button'); del.className = 'au-del round-btn small'; del.title = '删除'; del.innerHTML = TRASH_SVG;
-    del.onclick = () => { AU.sfx('click'); AU.removeTrack(t.id); };
-    acts.append(bgmB, sel, del);
-    row.append(prev, body, acts);
-    list.appendChild(row);
-  }
-}
-function openAudio() { AU.init(); buildAudioPanel(); $('#modal-audio').classList.remove('hidden'); }
-function closeAudio() { AU.stopPreview(); $('#modal-audio').classList.add('hidden'); }
-$('#btn-audio').onclick = () => { AU.sfx('click'); openAudio(); };
-$('#btn-audio-pause').onclick = () => { AU.sfx('click'); openAudio(); };
-$('#btn-audio-close').onclick = () => { AU.sfx('click'); closeAudio(); };
-$('#btn-bgm-synth').onclick = () => { AU.sfx('click'); AU.setBgm(null); };
-$('#btn-audio-reset').onclick = () => { AU.sfx('click'); AU.resetAudio(); };
-$('#btn-audio-mute').onclick = () => { AU.init(); SV.mute = !SV.mute; persist(); AU.setMute(SV.mute); muteIcon(); buildAudioPanel(); if (!SV.mute) AU.sfx('click'); };
-$('#vol-music').oninput = e => AU.setMusicVol(parseFloat(e.target.value));
-$('#vol-sfx').oninput = e => AU.setSfxVol(parseFloat(e.target.value));
-$('#audio-drop').onclick = () => $('#audio-file').click();
-$('#audio-file').onchange = e => { AU.importFiles(e.target.files); e.target.value = ''; };
-['dragenter', 'dragover'].forEach(ev => $('#audio-drop').addEventListener(ev, e => { e.preventDefault(); $('#audio-drop').classList.add('over'); }));
-['dragleave', 'drop'].forEach(ev => $('#audio-drop').addEventListener(ev, e => { e.preventDefault(); $('#audio-drop').classList.remove('over'); }));
-$('#audio-drop').addEventListener('drop', e => { if (e.dataTransfer && e.dataTransfer.files.length) AU.importFiles(e.dataTransfer.files); });
 document.addEventListener('keydown', e => {
-  if (e.key !== 'Escape') return;
-  if (!$('#modal-audio').classList.contains('hidden')) { closeAudio(); return; }
-  if (!$('#modal-help').classList.contains('hidden')) $('#modal-help').classList.add('hidden');
+  if (e.key === 'Escape' && !$('#modal-help').classList.contains('hidden')) $('#modal-help').classList.add('hidden');
 });
 
-document.addEventListener('pointerdown', () => AU.init(), { once: true });
+document.addEventListener('pointerdown', () => { AU.init(); VOICE.init(); }, { once: true });
 function onViewport() {
   if (screen === 'battle') fitCanvas();
   if (window.innerWidth > window.innerHeight) $('#rotate-hint').classList.add('hidden');
@@ -1294,8 +1218,8 @@ window.__SR = { get B() { return B; }, update, render, startBattle, show, SV, do
 /* ---------- 启动 ---------- */
 muteIcon();
 fsIcon();
-AU.onChange(buildAudioPanel);
-AU.loadTracks();
+AU.loadAssets();
+VOICE.init();
 $$('canvas[data-icon]').forEach(c => ART.icon(c, c.dataset.icon));
 let prog = 0;
 const loadTimer = setInterval(() => {
