@@ -448,13 +448,34 @@ const ART = (() => {
     const happy = pose === 'happy';
     const sad = pose === 'sad';
     const exit = pose === 'exit';
+    const hang = pose === 'hang';
+    const spread = pose === 'spread';
+    const dance = pose === 'dance';
+    const dv = o.dance || 0;
+    const dp = t * 7 + seed;
+    const dsw = Math.sin(dp), dsw2 = Math.sin(dp * 2), dabs = Math.abs(Math.sin(dp * 0.5));
+    const view = o.view || 'front';
     const walk = run || exit ? Math.sin(t * (run ? 13 : 8) + seed) : Math.sin(t * 2 + seed) * 0.3;
     const bob = run ? Math.abs(walk) * 4 : happy ? Math.abs(Math.sin(t * 6)) * 6 : sit ? 0 : Math.sin(t * 2.2 + seed) * 2;
     const fidget = o.fidget ? Math.max(0, Math.sin(t * 3 + seed)) * 3 : 0;
-    c.translate(0, -bob - fidget);
-    if (push) { c.rotate(dir * 0.16); c.translate(dir * Math.sin(t * 26) * 1.2, 0); }
-    else if (run || exit) c.rotate(dir * 0.1);
-    else if (sad) c.rotate(-0.04);
+    if (dance) {
+      let by = -Math.abs(dsw2) * 5, rot = dsw * 0.06, sx = 0, scx = 1;
+      if (dv === 1) by = -Math.abs(dsw) * 16;
+      else if (dv === 7) by = -dabs * 14;
+      if (dv === 2) { rot = dsw * 0.18; sx = dsw * 6; }
+      else if (dv === 4) scx = Math.cos(dp * 1.4);
+      else if (dv === 9) rot = dsw * 0.12;
+      else if (dv === 0) sx = dsw * 8;
+      else if (dv === 6) sx = Math.sin(dp * 3) * 4;
+      c.translate(sx, -bob - fidget + by);
+      c.rotate(rot);
+      if (scx !== 1) c.scale(Math.max(0.15, Math.abs(scx)) * (scx < 0 ? -1 : 1), 1);
+    } else {
+      c.translate(0, -bob - fidget);
+      if (push) { c.rotate(dir * 0.16); c.translate(dir * Math.sin(t * 26) * 1.2, 0); }
+      else if (run || exit) c.rotate(dir * 0.1);
+      else if (sad) c.rotate(-0.04);
+    }
     const hipY = -34;
     const bodyY = sit ? -72 : -76;
     const bodyH = sit ? 40 : 46;
@@ -471,6 +492,33 @@ const ART = (() => {
       line(c, [[9, hipY], [14 - dir * 2, 0]], legW, pants);
       ell(c, -17 - dir * 6, 0, 9, 4.5, shoe, 3);
       ell(c, 15 - dir * 2, 0, 9, 4.5, shoe, 3);
+    } else if (hang) {
+      line(c, [[-8, hipY], [-12, -10], [-9, 2]], legW, pants);
+      line(c, [[8, hipY], [13, -12], [10, 0]], legW, pants);
+      ell(c, -9, 3, 9, 4.5, shoe, 3);
+      ell(c, 10, 1, 9, 4.5, shoe, 3);
+    } else if (spread) {
+      line(c, [[-8, hipY], [-26, 4]], legW, pants);
+      line(c, [[8, hipY], [26, 4]], legW, pants);
+      ell(c, -28, 5, 9, 4.5, shoe, 3);
+      ell(c, 28, 5, 9, 4.5, shoe, 3);
+    } else if (dance) {
+      let l1 = [-8, 0], l2 = [8, 0];
+      if (dv === 3) {
+        const k = dsw;
+        l1 = [-8 - Math.max(0, k) * 24, -Math.max(0, k) * 20];
+        l2 = [8 + Math.max(0, -k) * 24, -Math.max(0, -k) * 20];
+      } else if (dv === 7) {
+        l1 = [-13, -dabs * 4]; l2 = [13, -dabs * 4];
+      } else if (dv === 1) {
+        l1 = [-11, -Math.abs(dsw) * 7]; l2 = [11, -Math.abs(dsw) * 7];
+      } else if (dv === 2) {
+        l1 = [-9 + dsw * 5, 0]; l2 = [9 + dsw * 5, 0];
+      }
+      line(c, [[-8, hipY], l1], legW, pants);
+      line(c, [[8, hipY], l2], legW, pants);
+      ell(c, l1[0], l1[1] + 1, 9, 4.5, shoe, 3);
+      ell(c, l2[0], l2[1] + 1, 9, 4.5, shoe, 3);
     } else {
       const leg = walk * (run ? 12 : 5);
       line(c, [[-8, hipY], [-8 + leg, 0]], legW, pants);
@@ -512,6 +560,32 @@ const ART = (() => {
       line(c, [[ax, shY], [18, shY + 22]], armW, sleeve);
       circ(c, -18, shY + 24, 6, skin, 3);
       circ(c, 18, shY + 24, 6, skin, 3);
+    } else if (hang) {
+      line(c, [[-ax, shY], [-13, shY - 70]], armW, sleeve);
+      line(c, [[ax, shY], [13, shY - 70]], armW, sleeve);
+      circ(c, -13, shY - 72, 6.5, skin, 3);
+      circ(c, 13, shY - 72, 6.5, skin, 3);
+    } else if (spread) {
+      line(c, [[-ax, shY], [-34, shY - 30]], armW, sleeve);
+      line(c, [[ax, shY], [34, shY - 30]], armW, sleeve);
+      circ(c, -35, shY - 32, 6.5, skin, 3);
+      circ(c, 35, shY - 32, 6.5, skin, 3);
+    } else if (dance) {
+      let h1, h2;
+      if (dv === 0) { h1 = [-22, shY + 20]; h2 = [26, shY - 34 + dsw * 8]; }
+      else if (dv === 1) { h1 = [-18, shY - 46 + dsw2 * 4]; h2 = [18, shY - 46 - dsw2 * 4]; }
+      else if (dv === 2) { h1 = [-half - 2, shY + 22]; h2 = [half + 2, shY + 22]; }
+      else if (dv === 3) { h1 = [-30, shY - 6 + dsw * 4]; h2 = [30, shY - 6 - dsw * 4]; }
+      else if (dv === 4) { h1 = [-30, shY - 12 + dsw * 6]; h2 = [30, shY - 12 - dsw * 6]; }
+      else if (dv === 5) { const cl = Math.max(0, dsw); h1 = [-6 - (1 - cl) * 16, shY - 42]; h2 = [6 + (1 - cl) * 16, shY - 42]; }
+      else if (dv === 6) { h1 = [-20, shY + 8 + Math.sin(dp * 3) * 5]; h2 = [20, shY + 8 - Math.sin(dp * 3) * 5]; }
+      else if (dv === 7) { h1 = [-24, shY + 16 - dabs * 12]; h2 = [24, shY + 16 - dabs * 12]; }
+      else if (dv === 8) { h1 = [-30, shY - 10 + Math.sin(dp) * 14]; h2 = [30, shY - 10 + Math.sin(dp + 1.5) * 14]; }
+      else { h1 = [-16, shY - 20 + dsw * 10]; h2 = [16, shY - 20 - dsw * 10]; }
+      line(c, [[-ax, shY], h1], armW, sleeve);
+      line(c, [[ax, shY], h2], armW, sleeve);
+      circ(c, h1[0], h1[1], 6.5, skin, 3);
+      circ(c, h2[0], h2[1], 6.5, skin, 3);
     } else if (o.strap) {
       line(c, [[-ax, shY], [-20, shY + 24]], armW, sleeve);
       circ(c, -20, shY + 26, 6, skin, 3);
@@ -540,6 +614,8 @@ const ART = (() => {
     // 头
     c.save(); c.translate(sad ? -dir * 2 : 0, headY + (sad ? 4 : 0));
     if (sad) c.rotate(-0.08);
+    if (dance && dv === 9) c.rotate(dsw * 0.22);
+    else if (dance && dv === 2) c.rotate(-dsw * 0.1);
     circ(c, 0, 0, 25, skin, 4);
     if (isPlayer) {
       c.beginPath(); c.arc(0, -3, 25, Math.PI * 0.95, Math.PI * 2.05); c.closePath();
@@ -549,32 +625,51 @@ const ART = (() => {
     } else {
       drawHair(c, look);
     }
-    // 脸
-    const fo = { ex: 9, er: 5.5 };
-    let acted = true;
-    if (push) { fo.brow = true; fo.mouth = 'grit'; }
-    else if (happy) { fo.mouth = 'open'; fo.closed = true; }
-    else if (sad) { fo.mouth = 'sad'; }
-    else if (run) { fo.mouth = 'o'; fo.look = dir * 2; }
-    else if (o.fidget) { fo.look = (o.lookDoor || 1) * 3; fo.mouth = 'smile'; }
-    else acted = false;
-    if (!acted) fo.expr = isPlayer ? (o.expr != null ? o.expr : 0) : (look && look.expr != null ? look.expr : 0);
-    if (look) {
-      if (look.shades) fo.shades = true; else if (look.glasses) fo.glasses = true;
-      if (look.mustache) fo.mustache = look.mustache;
-      if (look.age <= 1) fo.er = 6;
-    }
-    if (type === 'strongman') { fo.brow = true; fo.er = Math.min(fo.er, 4.5); }
-    face(c, 0, 2, 0.82, fo);
-    if (look) {
-      if (look.wrinkles) {
-        c.globalAlpha *= 0.5;
-        line(c, [[-17, -1], [-13, 1]], 1.5, '#8a6a5a'); line(c, [[17, -1], [13, 1]], 1.5, '#8a6a5a');
-        line(c, [[-7, -15], [7, -15]], 1.5, '#8a6a5a');
-        c.globalAlpha /= 0.5;
+    // 脸（朝向：正面 / 后脑勺 / 侧脸）
+    if (view === 'back') {
+      const hc = look ? look.hairCol : '#3a3a46';
+      ell(c, 0, 4, 22, 24, hc, 0);
+      c.lineWidth = 3.5; c.strokeStyle = INK; c.beginPath(); c.arc(0, 0, 25, 0, Math.PI * 2); c.stroke();
+      circ(c, -25, 3, 4.5, skin, 2.5); circ(c, 25, 3, 4.5, skin, 2.5);
+      c.globalAlpha *= 0.35; c.lineWidth = 2; c.beginPath(); c.arc(2, -2, 8, 0.3, Math.PI * 1.6); c.stroke(); c.globalAlpha /= 0.35;
+    } else if (view === 'side') {
+      const sd = o.sideDir || 1;
+      const hc = look ? look.hairCol : '#3a3a46';
+      ell(c, -sd * 8, -2, 18, 23, hc, 0);
+      c.beginPath(); c.moveTo(sd * 20, -3); c.lineTo(sd * 31, 4); c.lineTo(sd * 20, 9); c.closePath();
+      c.fillStyle = skin; c.fill(); c.lineWidth = 3; c.strokeStyle = INK; c.stroke();
+      circ(c, sd * 11, -2, 4.6, '#fff', 2); circ(c, sd * 12.5, -2, 2.3, INK, 0);
+      line(c, [[sd * 6, -9], [sd * 16, -8]], 2.5, INK);
+      line(c, [[sd * 15, 13], [sd * 23, 12]], 2.5, INK);
+      circ(c, -sd * 4, 3, 5, skin, 2.5);
+      if (look && look.glasses) line(c, [[sd * 6, -2], [sd * 17, -2]], 2, INK);
+    } else {
+      const fo = { ex: 9, er: 5.5 };
+      let acted = true;
+      if (push) { fo.brow = true; fo.mouth = 'grit'; }
+      else if (happy || dance) { fo.mouth = 'open'; fo.closed = true; }
+      else if (sad) { fo.mouth = 'sad'; }
+      else if (run) { fo.mouth = 'o'; fo.look = dir * 2; }
+      else if (o.fidget) { fo.look = (o.lookDoor || 1) * 3; fo.mouth = 'smile'; }
+      else acted = false;
+      if (!acted) fo.expr = isPlayer ? (o.expr != null ? o.expr : 0) : (look && look.expr != null ? look.expr : 0);
+      if (look) {
+        if (look.shades) fo.shades = true; else if (look.glasses) fo.glasses = true;
+        if (look.mustache) fo.mustache = look.mustache;
+        if (look.age <= 1) fo.er = 6;
       }
-      if (look.g === 1 && !look.shades) { line(c, [[-14, -3], [-17, -6]], 2, INK); line(c, [[14, -3], [17, -6]], 2, INK); }
-      if (look.earrings) { circ(c, -24, 7, 2.5, '#ffd23e', 0); circ(c, 24, 7, 2.5, '#ffd23e', 0); }
+      if (type === 'strongman') { fo.brow = true; fo.er = Math.min(fo.er, 4.5); }
+      face(c, 0, 2, 0.82, fo);
+      if (look) {
+        if (look.wrinkles) {
+          c.globalAlpha *= 0.5;
+          line(c, [[-17, -1], [-13, 1]], 1.5, '#8a6a5a'); line(c, [[17, -1], [13, 1]], 1.5, '#8a6a5a');
+          line(c, [[-7, -15], [7, -15]], 1.5, '#8a6a5a');
+          c.globalAlpha /= 0.5;
+        }
+        if (look.g === 1 && !look.shades) { line(c, [[-14, -3], [-17, -6]], 2, INK); line(c, [[14, -3], [17, -6]], 2, INK); }
+        if (look.earrings) { circ(c, -24, 7, 2.5, '#ffd23e', 0); circ(c, 24, 7, 2.5, '#ffd23e', 0); }
+      }
     }
     if (sad) sweat(c, 22, -14, t);
     if (push) { sweat(c, -20, -20, t); sweat(c, 24, -8, t + 1); }
@@ -653,6 +748,16 @@ const ART = (() => {
     c.textAlign = 'center'; c.textBaseline = 'middle';
     c.fillStyle = '#ffb02e';
     c.fillText(o.led || '下一站：起点站', 640, 90);
+    // 人数显示屏（下一站屏右侧）：当前车厢人数 + 本站上/下车
+    rr(c, 762, 64, 262, 60, 8); c.fillStyle = '#2e2e40'; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = 'bold 11px "ZCOOL KuaiLe","Microsoft YaHei",sans-serif';
+    c.fillStyle = '#9a9aa6'; c.fillText('当前车厢人数', 893, 74);
+    c.font = 'bold 23px "ZCOOL KuaiLe","Microsoft YaHei",sans-serif';
+    c.fillStyle = '#7ce8d4'; c.fillText((o.count || 0) + ' 人', 893, 93);
+    c.font = 'bold 12px "ZCOOL KuaiLe","Microsoft YaHei",sans-serif';
+    c.fillStyle = '#6cbf4a'; c.fillText('上车 +' + (o.boarded || 0), 828, 114);
+    c.fillStyle = '#ff8a5c'; c.fillText('下车 −' + (o.alighted || 0), 958, 114);
     // 扶手横杆
     line(c, [[40, 128], [W - 40, 128]], 7, P.metal);
     line(c, [[40, 128], [W - 40, 128]], 2, '#d8e0e6');

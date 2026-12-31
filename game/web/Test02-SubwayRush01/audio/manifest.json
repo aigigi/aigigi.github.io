@@ -1,4 +1,5 @@
 {
+  "_credit": "欢呼/鼓掌声效来源 Mixkit (mixkit.co)，免费授权；其余音效为合成",
   "bgm": null,
   "sfx": {
     "click": null,
@@ -19,6 +20,10 @@
     "error": null,
     "unlock": null,
     "win": null,
-    "loselevel": null
+    "loselevel": null,
+    "cheer": "cheer.mp3",
+    "applause": "applause.mp3",
+    "firework": null,
+    "fwlaunch": null
   }
 }

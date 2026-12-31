@@ -267,10 +267,34 @@ const AU = (() => {
       case 'unlock': [523, 659, 784, 1046].forEach((fr, i) => pluck(fr, t + i * 0.09, 0.2, sfxGain, 'triangle', 0.3)); break;
       case 'win': [523, 659, 784, 1046, 1318].forEach((fr, i) => pluck(fr, t + i * 0.12, 0.3, sfxGain, 'triangle', 0.35)); break;
       case 'loselevel': [392, 330, 262, 196].forEach((fr, i) => pluck(fr, t + i * 0.16, 0.3, sfxGain, 'triangle', 0.3)); break;
+      case 'applause': {
+        // 约 5 秒掌声：密集随机拍手噪声
+        for (let i = 0; i < 90; i++) {
+          const tt = t + Math.random() * 4.7;
+          noise(tt, 0.045, 0.1 + Math.random() * 0.12, 1600 + Math.random() * 2600);
+        }
+        break;
+      }
+      case 'cheer': {
+        // 约 5 秒人群欢呼：噪声 roar  swell + 口哨
+        const dur = 4.9;
+        const n = ctx.createBufferSource(), buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) { const k = i / d.length; d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * k); }
+        n.buffer = buf;
+        const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 0.8;
+        bp.frequency.setValueAtTime(650, t); bp.frequency.linearRampToValueAtTime(1500, t + dur * 0.5); bp.frequency.linearRampToValueAtTime(900, t + dur);
+        const g = ctx.createGain(); g.gain.setValueAtTime(0.001, t); g.gain.linearRampToValueAtTime(0.32, t + 0.6); g.gain.setValueAtTime(0.32, t + dur - 1.1); g.gain.linearRampToValueAtTime(0.001, t + dur);
+        n.connect(bp); bp.connect(g); g.connect(sfxGain); n.start(t);
+        [0.3, 1.5, 2.7, 3.8].forEach((off, i) => sweep(900 + i * 110, 1900 + i * 90, t + off, 0.5, 'sine', 0.12));
+        break;
+      }
+      case 'fwlaunch': sweep(300, 1100, t, 0.55, 'sine', 0.1); break;
+      case 'firework': noise(t, 0.5, 0.32, 320); sweep(1400, 180, t, 0.45, 'sawtooth', 0.1); for (let i = 0; i < 8; i++) noise(t + 0.1 + Math.random() * 0.5, 0.03, 0.08, 3000 + Math.random() * 2000); break;
     }
   }
   // ---- 作者侧音频资产：audio/manifest.json 声明的文件 → 背景音乐 / 音效 ----
-  const ASSET_V = '0.0.12-b2';
+  const ASSET_V = '0.0.13';
   const assets = { bgm: null, sfx: {} };
   let bgmSrc = null, offCtx = null;
   function decode(ab) {
@@ -314,11 +338,27 @@ const AU = (() => {
       for (const name of Object.keys(man.sfx)) {
         const rel = man.sfx[name];
         if (!rel) continue;
-        try { assets.sfx[name] = await fetchBuf(rel); } catch (e) { /* 缺文件则保留合成音 */ }
+        try {
+          let buf = await fetchBuf(rel);
+          // 欢呼/鼓掌裁到 5 秒并淡出，与庆祝特效时长一致
+          if (name === 'cheer' || name === 'applause') buf = trimBuf(buf, 5);
+          assets.sfx[name] = buf;
+        } catch (e) { /* 缺文件则保留合成音 */ }
       }
     }
     startBgm();
     return { bgm: !!assets.bgm, sfx: Object.keys(assets.sfx).length };
+  }
+  function trimBuf(buf, sec) {
+    const c = ctx || offCtx;
+    if (!c || buf.duration <= sec) return buf;
+    const len = Math.floor(c.sampleRate * sec), fade = Math.floor(c.sampleRate * 0.4);
+    const out = c.createBuffer(buf.numberOfChannels, len, c.sampleRate);
+    for (let ch = 0; ch < buf.numberOfChannels; ch++) {
+      const src = buf.getChannelData(ch), dst = out.getChannelData(ch);
+      for (let i = 0; i < len; i++) dst[i] = src[i] * (i > len - fade ? (len - i) / fade : 1);
+    }
+    return out;
   }
   function setMute(m) { if (master) master.gain.value = m ? 0 : 1; }
   return {
@@ -333,6 +373,7 @@ const AU = (() => {
 const VOICE = (() => {
   const synth = window.speechSynthesis || null;
   let voice = null;
+  let lastProgress = 0;
   function pickVoice() {
     if (!synth) return null;
     const vs = synth.getVoices();
@@ -346,14 +387,36 @@ const VOICE = (() => {
     voice = pickVoice();
     if (!voice) synth.addEventListener('voiceschanged', () => { voice = pickVoice(); }, { once: true });
   }
+  // Chrome 的 speechSynthesis 切后台后会自行暂停，cancel() 后队列偶尔卡死
+  // （speaking 恒为 true 却不出声，音乐/音效不受影响）。心跳 resume + 卡死看门狗自愈，
+  // 只在确实卡住（>7s 无任何朗读进度）时才 cancel，正常排队朗读不会被截断。
+  function unstick() {
+    if (!synth) return;
+    if (synth.paused) { try { synth.resume(); } catch (e) {} }
+    if (synth.speaking && lastProgress && performance.now() - lastProgress > 7000) {
+      try { synth.cancel(); synth.resume(); } catch (e) {}
+      lastProgress = performance.now();
+    }
+  }
+  let tickAcc = 0;
+  function tick(dt) {
+    if (!synth || SV.mute) return;
+    tickAcc += dt;
+    if (tickAcc < 1) return;
+    tickAcc = 0;
+    unstick();
+  }
   function speak(text) {
     if (!synth || SV.mute || !text) return false;
     if (!voice) voice = pickVoice();
     try {
+      unstick();
       // 排队播放而非 cancel：避免上一句被截断、几句挤在一起
       const u = new SpeechSynthesisUtterance(text);
       u.lang = 'zh-CN'; if (voice) u.voice = voice;
       u.rate = 1.02; u.pitch = 1; u.volume = 1;
+      const mark = () => { lastProgress = performance.now(); };
+      u.onstart = mark; u.onboundary = mark; u.onend = mark; u.onerror = mark;
       synth.speak(u);
       return true;
     } catch (e) { return false; }
@@ -374,8 +437,8 @@ const VOICE = (() => {
       : '列车运行前方是' + next + '站，请下车的乘客提前做好准备。';
     return speak(txt);
   }
-  function stop() { if (synth) { try { synth.cancel(); } catch (e) {} } }
-  return { init, speak, announce, preview, depart, stop, get available() { return !!synth; }, get voiceName() { return voice ? voice.name : null; }, get speaking() { return !!synth && synth.speaking; } };
+  function stop() { if (synth) { try { synth.cancel(); } catch (e) {} } lastProgress = 0; }
+  return { init, speak, announce, preview, depart, stop, tick, get available() { return !!synth; }, get voiceName() { return voice ? voice.name : null; }, get speaking() { return !!synth && synth.speaking; } };
 })();
 
 /* ---------- 屏幕管理 ---------- */
@@ -679,10 +742,10 @@ const SEAT_X = i => 292 + i * 92;
 const SEAT_Y = 540;
 const SIT_Y = 536;
 const AISLE_Y = 686;
-// 拥挤度由"距市中心远近"决定：外郊起点站基础人数，向市中心每站 +2~3 人，
-// 距二环核心 5 站以内加速挤到密不透风的上限；换乘站另加 4~5 倍上下客潮
-const STAND_BASE = 14, STAND_GROWTH = 2.5, STAND_CAP = 112;
-const HUB_STAND_ALIGHT = 12;
+// 拥挤度由"距市中心远近"决定：外郊起点站基础人数，向市中心逐站递增，
+// 距二环核心 6 站以内加速挤到 500 人上限；换乘站另加 4~5 倍上下客潮
+const STAND_BASE = 24, STAND_GROWTH = 7, STAND_CAP = 500;
+const HUB_STAND_ALIGHT = 40;
 // 换乘站：按官方 bjsubway.com 线网核对（2026-12-31，110 个换乘站）+ 铁路枢纽（北京站/朝阳站）+ 核心地标（天安门东/西）
 const HUB = new Set(['苹果园', '公主坟', '军事博物馆', '木樨地', '复兴门', '西单', '王府井', '东单', '建国门', '永安里', '国贸', '大望路', '管庄', '花庄', '环球度假区', '西直门', '积水潭', '鼓楼大街', '雍和宫', '东直门', '东四十条', '朝阳门', '崇文门', '前门', '宣武门', '车公庄', '工人体育场', '团结湖', '朝阳公园', '东坝北', '西苑', '海淀黄庄', '人民大学', '国家图书馆', '平安里', '菜市口', '北京南站', '角门西', '新宫', '宋家庄', '蒲黄榆', '磁器口', '东四', '北新桥', '和平西桥', '惠新西街南口', '大屯路东', '立水桥', '天通苑', '金安桥', '慈寿寺', '白石桥南', '二里沟', '南锣鼓巷', '东大桥', '呼家楼', '金台路', '运河商务区', '北运河东', '北京西站', '达官营', '珠市口', '双井', '九龙山', '朱辛庄', '回龙观东大街', '霍营', '奥林匹克公园', '北土城', '安华桥', '永定门外', '大红门', '郭公庄', '丰台南路', '七里庄', '六里桥', '巴沟', '苏州街', '知春路', '西土城', '牡丹园', '芍药居', '太阳宫', '三元桥', '十里河', '草桥', '首经贸', '丰台站', '西局', '长春桥', '苏州桥', '大钟寺', '蓟门桥', '北太平庄', '光熙门', '西坝河', '清河站', '西二旗', '望京西', '望京', '红庙', '景风门', '丽泽商务区', '六道口', '马连洼', '东管头南', '天通苑东', '次渠', '荣昌东街', '阎村东', '北京站', '朝阳站', '天安门东', '天安门西']);
 // 中心度：官方站序上从二环核心（2号线整环+各线内环站）BFS 最短站数；石厂=18、燕山=28
@@ -698,18 +761,79 @@ const NET = (() => {
   while (q.length) { const n = q.shift(); adj[n].forEach(m => { if (dist[m] == null) { dist[m] = dist[n] + 1; q.push(m); } }); }
   return { dist, D0: dist['石厂'] || 18 };
 })();
-// 站立密集网格：多排纵深、小间距，挤得密不透风
-const STAND_COLS = 32, STAND_ROWS = 4, STAND_X0 = 250, STAND_X1 = 1030;
-const STAND_ROW_Y = [664, 676, 688, 700];
+// 乘客外观池：每类型固定若干套外观，供精灵缓存复用（500 人也不爆内存）
+const LOOK_POOL = {};
+Object.keys(NPCS).forEach(tp => { LOOK_POOL[tp] = Array.from({ length: 14 }, () => ART.makeLook(tp)); });
+// 车厢里一切可塞人的缝隙：地板站立优先，挤不下就挂横杆/吊环/车窗/车门/立柱/椅背/天花板，
+// 可斜可倒、有正面有后脑勺有侧脸——只要有一点空隙就塞满
+const SLOTS = (() => {
+  const S = [];
+  const R = Math.random;
+  const view = () => { const r = R(); return r < 0.55 ? 'front' : r < 0.8 ? 'back' : 'side'; };
+  const add = (x, y, pose, scale, rot) => S.push({
+    x, y, pose, scale, rot, view: view(), flip: R() < 0.5, sideDir: R() < 0.5 ? -1 : 1,
+    anchorY: pose === 'hang' ? -140 : pose === 'spread' ? -76 : 0,
+  });
+  // 1) 地板站立（最优先）：过道密排
+  for (let row = 0; row < 6; row++) {
+    const y = 640 + row * 14;
+    for (let x = 216; x <= 1064; x += 24) add(x + (R() * 8 - 4), y + (R() * 4 - 2), 'stand', 0.82, R() * 0.3 - 0.15);
+  }
+  // 2) 中段叠站（座位上方空间）：人挤人叠起来
+  for (let row = 0; row < 2; row++) {
+    const y = 352 + row * 40;
+    for (let x = 224; x <= 1056; x += 26) add(x + (R() * 8 - 4), y, 'stand', 0.7, R() * 0.4 - 0.2);
+  }
+  // 3) 吊环：手拉吊环挂着
+  for (let i = 1; i < 8; i++) {
+    const sx = 150 + i * 122;
+    add(sx, 186, 'hang', 0.72, R() * 0.3 - 0.15);
+    add(sx + 26, 190, 'hang', 0.66, R() * 0.4 - 0.2);
+  }
+  // 4) 横杆：手拉横杆挂一排
+  for (let x = 60; x <= 1220; x += 26) add(x, 128, 'hang', 0.7, R() * 0.3 - 0.15);
+  // 5) 车窗：贴在玻璃上（正脸贴窗 / 倒挂 / 侧身）
+  for (const [wx, ww] of [[252, 368], [660, 368]]) {
+    for (let row = 0; row < 5; row++) {
+      const y = 188 + row * 36;
+      for (let x = wx + 22; x <= wx + ww - 22; x += 38) {
+        const r = R();
+        const rot = r < 0.2 ? Math.PI : r < 0.4 ? (R() < 0.5 ? 1 : -1) * Math.PI / 2 : R() * 0.7 - 0.35;
+        add(x, y, 'spread', 0.64, rot);
+      }
+    }
+  }
+  // 6) 车门：挂在门上（斜挂 / 倒挂 / 侧身）
+  for (const dx of [72, 1072]) {
+    for (let row = 0; row < 8; row++) {
+      const y = 150 + row * 52;
+      for (let col = 0; col < 3; col++) {
+        const x = dx + 24 + col * 44;
+        const r = R();
+        const rot = r < 0.25 ? Math.PI : r < 0.5 ? (R() < 0.5 ? 1 : -1) * (Math.PI / 2 + R() * 0.3) : R() * 0.8 - 0.4;
+        add(x, y, R() < 0.5 ? 'hang' : 'spread', 0.62, rot);
+      }
+    }
+  }
+  // 7) 立柱：抱着柱子挂
+  for (const px of [232, 1048]) {
+    for (let y = 170; y <= 540; y += 46) add(px + (R() * 16 - 8), y, 'hang', 0.66, R() * 0.5 - 0.25);
+  }
+  // 8) 椅背顶：趴在椅背上
+  for (let x = 286; x <= 940; x += 46) add(x, 414, 'spread', 0.58, R() * 0.6 - 0.3);
+  // 9) 天花板倒挂（避开两块显示屏 x520~1040）
+  for (let x = 120; x <= 1180; x += 64) {
+    if (x > 520 && x < 1040) continue;
+    add(x, 72, 'stand', 0.68, Math.PI + (R() * 0.2 - 0.1));
+  }
+  return S;
+})();
 const isHub = () => HUB.has(B.stationName);
 const standTarget = () => {
   const d = NET.dist[B.stationName] ?? NET.D0;
-  return Math.min(STAND_CAP, Math.round(STAND_BASE + STAND_GROWTH * Math.max(0, NET.D0 - d) + (d <= 5 ? (5 - d) * 14 : 0)));
+  return Math.min(STAND_CAP, Math.round(STAND_BASE + STAND_GROWTH * Math.max(0, NET.D0 - d) + (d <= 6 ? (6 - d) * 58 : 0)));
 };
-function slotPos(k) {
-  const col = k % STAND_COLS, row = Math.floor(k / STAND_COLS) % STAND_ROWS;
-  return { x: STAND_X0 + (col + 0.5) / STAND_COLS * (STAND_X1 - STAND_X0) + rnd(-6, 6), y: STAND_ROW_Y[row] + rnd(-3, 3) };
-}
+function slotAt(k) { return SLOTS[k % SLOTS.length]; }
 const cv = $('#game-canvas'), cx = cv.getContext('2d');
 let RS = 1;
 function fitCanvas() {
@@ -747,6 +871,7 @@ function startBattle(opt) {
     score: 0, coins: 0, seatsWon: 0, predictsOK: 0, predictsBad: 0,
     contestWins: 0, contestLost: 0, perfects: 0,
     hearts: 3, wonThisStation: false,
+    stationBoarded: 0, stationAlighted: 0,
     scroll: 0, trainSpd: 380, door: 0, shake: 0,
     parts: [], texts: [],
     rushGrace: 0,
@@ -800,6 +925,7 @@ function startStation(first) {
   // 玩家留在上一站的位置（让座/抢座失败后就地站着），不瞬移回门口
   if (first) { B.player.x = 176; B.player.dir = 1; }
   B.player.state = 'stand';
+  B.player.celebrate = null;
   B.player.x = clamp(B.player.x, 200, 1080);
   B.target = null; B.pred = null; B.contest = null; B.duels = []; B.wonThisStation = false;
   B.exits = []; B.rushGrace = 0; B.idleT = 0;
@@ -826,17 +952,22 @@ function startStation(first) {
   const base = standTarget();
   const alightN = Math.min(standers.length, Math.max(hub ? HUB_STAND_ALIGHT : 0, standers.length - base));
   for (let i = 0; i < alightN; i++) standers[i].willAlight = true;
-  // 上车人数：中心度决定目标人数；换乘站再补入下车量
-  const target = Math.min(STAND_CAP + alightN, base + alightN);
+  // 上车人数：中心度决定目标人数（上限 500）；换乘站再补入下车量
+  const target = Math.min(STAND_CAP, base + alightN);
+  B.stationAlighted = alightN + occSeats.filter(s => s.occ.alight).length;
+  B.stationBoarded = Math.max(0, target - keep.length);
   const pool = hub ? Object.keys(NPCS) : effLine.pool;
   for (let i = B.npcs.length; i < target; i++) {
     const type = pick(pool);
+    const lk = ri(0, LOOK_POOL[type].length - 1);
+    const look = LOOK_POOL[type][lk];
     const n = {
       type, str: NPCS[type].str, run: NPCS[type].run * (0.9 + effLine.mul * 0.1),
       x: first ? 0 : (Math.random() < 0.5 ? 150 : 1130),
       y: AISLE_Y,
       state: 'stand', target: null, seatIdx: null, slot: null,
-      dir: Math.random() < 0.5 ? -1 : 1, seed: rnd(0, 6), arrived: false, look: ART.makeLook(type),
+      dir: Math.random() < 0.5 ? -1 : 1, seed: rnd(0, 6), arrived: false,
+      lookIdx: lk, look, psc: 0.8 + look.hgt * 0.07,
     };
     claimStandSpot(n, first);
     if (!first) n.state = 'board';
@@ -865,8 +996,44 @@ function addParts(x, y, n, col, spd, kind) {
 }
 function addText(x, y, txt, col, big) { B.texts.push({ x, y, txt, col, t: 0, big: !!big }); }
 
+// 抢到座庆祝：随机跳舞（10 种）+ 欢呼鼓掌 + 彩带飘落 + 烟花，持续 5 秒
+const RIB_COLS = ['#ff5a4e', '#ffd23e', '#7ce8d4', '#6cbf4a', '#ff8a5c', '#5aa9ff', '#ff6fd8'];
+function celebrateWin(x) {
+  B.player.celebrate = { dance: ri(0, 9), t: 0, dur: 5, ribAcc: 0, fwAcc: 0.45 };
+  AU.sfx('cheer'); AU.sfx('applause');
+  addParts(x, SIT_Y - 80, 24, '#ffd23e', 260, 'star');
+  addText(x, SEAT_Y - 240, '抢到啦！', '#ffd23e', true);
+  launchFirework();
+}
+function spawnRibbon() {
+  B.parts.push({ kind: 'ribbon', x: rnd(40, W - 40), y: -12, vx: rnd(-30, 30), vy: rnd(70, 150), r: rnd(5, 9), col: pick(RIB_COLS), t: 0, life: rnd(2.8, 3.8), rot: rnd(0, 6.28), vr: rnd(-7, 7), sway: rnd(0, 6.28) });
+}
+function launchFirework() {
+  B.parts.push({ kind: 'rocket', x: rnd(160, W - 160), y: H - 30, vx: rnd(-24, 24), vy: -rnd(560, 680), ty: rnd(110, 300), r: 3, col: pick(RIB_COLS), t: 0, life: 3 });
+  AU.sfx('fwlaunch');
+}
+function burstFirework(x, y, col) {
+  const n = 36;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2 + rnd(-0.08, 0.08), v = rnd(130, 280);
+    B.parts.push({ kind: 'spark', x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, r: rnd(2, 3.6), col: Math.random() < 0.28 ? '#fff' : col, t: 0, life: rnd(0.7, 1.25) });
+  }
+  AU.sfx('firework');
+}
+function updateCelebrate(dt) {
+  const cel = B.player.celebrate;
+  if (!cel) return;
+  cel.t += dt;
+  cel.ribAcc += dt;
+  while (cel.ribAcc > 0.045) { cel.ribAcc -= 0.045; spawnRibbon(); }
+  cel.fwAcc += dt;
+  if (cel.fwAcc > 0.62) { cel.fwAcc = 0; launchFirework(); }
+  if (cel.t >= cel.dur) B.player.celebrate = null;
+}
+
 function doScan() {
   if (!B || B.over || B.paused) return;
+  if (B.phase === 'countdown') { toast('还没开始哦！'); return; }
   if (!['scan', 'doors', 'rush'].includes(B.phase) || B.contest) { AU.sfx('error'); return; }
   if (B.energy <= 0) { AU.sfx('error'); toast('扫描能量用完了，去商店升级电池吧'); return; }
   B.energy--;
@@ -889,6 +1056,7 @@ function revealScan(extra) {
 }
 function markSeat(i) {
   if (!B || B.over || B.paused) return;
+  if (B.phase === 'countdown') { toast('还没开始哦！'); AU.sfx('error'); return; }
   const s = B.seats[i];
   if (B.phase === 'scan') {
     B.target = i;
@@ -1014,6 +1182,7 @@ function endContest(playerWin) {
     B.player.state = 'sit'; B.player.seatIdx = ct.seatIdx;
     s.occ = { type: 'player', seed: B.player.seed, expr: B.player.expr };
     winSeat(ct.seatIdx, true);
+    celebrateWin(s.x);
     B.contestWins++; SV.stats.contest++;
     if (npc.type === 'strongman') SV.stats.strongman++;
     if (npc.type === 'master') SV.stats.master++;
@@ -1048,6 +1217,7 @@ function playerSit(idx) {
   B.player.state = 'sit'; B.player.seatIdx = idx; B.player.x = s.x;
   s.occ = { type: 'player', seed: B.player.seed, expr: B.player.expr };
   winSeat(idx, false);
+  celebrateWin(s.x);
   AU.sfx('sit');
   updateHUD();
 }
@@ -1074,9 +1244,10 @@ function claimStandSpot(n, immediate) {
   const taken = new Set(B.npcs.filter(m => m !== n && (m.state === 'stand' || m.state === 'board')).map(m => m.slot));
   let k = 0; while (taken.has(k)) k++;
   n.slot = k;
-  const p = slotPos(k);
-  n.tx = p.x; n.ty = p.y;
-  if (immediate) { n.x = p.x; n.y = p.y; }
+  const s = slotAt(k);
+  n.tx = s.x; n.ty = s.y;
+  n.pose = s.pose; n.view = s.view; n.rot = s.rot; n.scale = s.scale; n.flip = s.flip; n.sideDir = s.sideDir; n.anchorY = s.anchorY;
+  if (immediate) { n.x = s.x; n.y = s.y; }
 }
 // 回到站立人群：走回一个空槽位（不瞬移）
 function goStand(n) { claimStandSpot(n, false); n.state = 'board'; n.target = null; }
@@ -1102,19 +1273,15 @@ function resolveDuels(dt) {
     B.duels.splice(i, 1);
   }
 }
-// 站间运行时长 = 原 1.3s/1.5s 的三倍，保证播报员把三段话说完、句间有停顿
-const ARRIVE_T = 3.9, DEPART_T = 4.5, NEXT_SAY_AT = 2.6;
+// 站间运行时长再翻倍（约原 1.3s/1.5s 的六倍）：到站→5 秒倒计时→报下一站→选座，播报员从容说完
+const ARRIVE_T = 7.8, DEPART_T = 9.0, COUNTDOWN_T = 5;
 function update(dt) {
   if (B.over) return;
   B.t += dt; B.elapsed += dt; B.phaseT += dt;
+  VOICE.tick(dt);
   B.shake = Math.max(0, B.shake - dt * 30);
-  // 第二段播报独立计时：即使玩家提前开门、扫描段变短，也会停顿后报下一站
-  B.voiceClock = (B.voiceClock || 0) + dt;
-  if (B.voiceStep === 1 && B.voiceClock >= NEXT_SAY_AT) {
-    const nx = nextStationInfo();
-    VOICE.preview(nx.next, nx.terminal);
-    B.voiceStep = 2;
-  }
+  // 抢到座庆祝：彩带飘落 + 烟花 + 跳舞，持续 5 秒
+  updateCelebrate(dt);
   const line = B.line;
   // 扫描动画
   if (B.scanAnim) {
@@ -1131,7 +1298,17 @@ function update(dt) {
   // 粒子 / 浮字
   for (let i = B.parts.length - 1; i >= 0; i--) {
     const p = B.parts[i]; p.t += dt;
-    p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 500 * dt;
+    if (p.kind === 'ribbon') {
+      p.x += (p.vx + Math.sin(p.t * 3 + p.sway) * 55) * dt;
+      p.y += p.vy * dt; p.vy += 70 * dt; p.rot += p.vr * dt;
+    } else if (p.kind === 'rocket') {
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 320 * dt;
+      if (p.y <= p.ty || p.vy >= -40) { burstFirework(p.x, p.y, p.col); B.parts.splice(i, 1); continue; }
+    } else if (p.kind === 'spark') {
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 240 * dt; p.vx *= (1 - 1.6 * dt); p.vy *= (1 - 0.4 * dt);
+    } else {
+      p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 500 * dt;
+    }
     if (p.t >= p.life) B.parts.splice(i, 1);
   }
   for (let i = B.texts.length - 1; i >= 0; i--) {
@@ -1164,11 +1341,21 @@ function update(dt) {
   switch (B.phase) {
     case 'arrive':
       if (B.phaseT >= ARRIVE_T) {
-        B.phase = 'scan'; B.phaseT = 0;
+        B.phase = 'countdown'; B.phaseT = 0;
         B.seats.forEach(s => { if (s.occ && s.occ.alight) s.occ.fidget = true; });
         // 第一段：到站播报（车停稳后）
         VOICE.announce(B.stationName, nextStationInfo().terminal);
         B.voiceStep = 1; B.voiceClock = 0;
+        updateHUD();
+      }
+      break;
+    case 'countdown':
+      if (B.phaseT >= COUNTDOWN_T) {
+        B.phase = 'scan'; B.phaseT = 0;
+        // 倒计时结束才报下一站，随后选座可操作
+        const nx = nextStationInfo();
+        VOICE.preview(nx.next, nx.terminal);
+        B.voiceStep = 2;
         updateHUD();
       }
       break;
@@ -1375,18 +1562,70 @@ function updateHUD() {
 }
 
 /* ---------- 渲染 ---------- */
-// 站立乘客精灵缓存：密集人群（上限上百人）每帧全量绘制太慢，按个体烘焙一次静态站姿，逐帧仅做呼吸浮动
-function standSprite(n) {
-  if (n._spr) return n._spr;
-  const S = 2, cw = 110, ch = 180, ox = 55, oy = 160;
+// 乘客精灵缓存：500 人密集车厢按「类型+外观+朝向+姿态+旋转+缩放」共享烘焙，逐帧仅 drawImage + 呼吸浮动
+const SPR_CACHE = new Map();
+function personSprite(n) {
+  const rotK = Math.round((n.rot || 0) * 100) / 100;
+  const key = n.type + '|' + n.lookIdx + '|' + (n.view || 'front') + '|' + (n.pose || 'stand') + '|' + rotK + '|' + (n.scale || 1) + '|' + (n.flip ? 1 : 0) + '|' + (n.sideDir || 1);
+  let s = SPR_CACHE.get(key);
+  if (s) return s;
+  const pose = n.pose || 'stand', sc = n.scale || 1, psc = n.psc || 1, rot = n.rot || 0;
+  const bb = pose === 'spread' ? [-62, -132, 62, 42] : pose === 'hang' ? [-48, -146, 48, 6] : [-48, -138, 48, 6];
+  const k = sc * psc, cos = Math.cos(rot), sin = Math.sin(rot);
+  const pts = [[bb[0], bb[1]], [bb[2], bb[1]], [bb[0], bb[3]], [bb[2], bb[3]]].map(([x, y]) => {
+    const X = x * k, Y = y * k; return [X * cos - Y * sin, X * sin + Y * cos];
+  });
+  const minX = Math.min(...pts.map(p => p[0])), maxX = Math.max(...pts.map(p => p[0]));
+  const minY = Math.min(...pts.map(p => p[1])), maxY = Math.max(...pts.map(p => p[1]));
+  const m = 7, cw = Math.ceil(maxX - minX + 2 * m), ch = Math.ceil(maxY - minY + 2 * m);
+  const px = -minX + m, py = -minY + m, S = 1.3;
   const oc = document.createElement('canvas');
-  oc.width = cw * S; oc.height = ch * S;
+  oc.width = Math.ceil(cw * S); oc.height = Math.ceil(ch * S);
   const o = oc.getContext('2d');
   o.setTransform(S, 0, 0, S, 0, 0);
-  o.translate(ox, oy);
-  ART.person(o, n.type, 0, { pose: 'stand', seed: n.seed, look: n.look, strap: true, dir: 1 });
-  n._spr = oc;
-  return oc;
+  o.translate(px, py); o.rotate(rot); o.scale(sc * (n.flip ? -1 : 1), sc); o.translate(0, -(n.anchorY || 0) * psc);
+  ART.person(o, n.type, 0, { pose: pose === 'stand' ? 'stand' : pose, view: n.view || 'front', sideDir: n.sideDir || 1, seed: n.seed, look: n.look, strap: pose === 'stand', dir: 1 });
+  s = { cv: oc, cw, ch, ax: px, ay: py };
+  SPR_CACHE.set(key, s);
+  return s;
+}
+// 跑动/上车帧缓存：把步行周期 sin(t*13+seed) 量化成 8 帧烘焙复用，
+// 避免中心站数百人同时上车/抢座时逐帧程序化绘制导致掉帧
+const RUN_PHASES = 8;
+function moveSprite(n, ph) {
+  const key = 'M|' + n.type + '|' + n.lookIdx + '|' + ph + '|' + (n.dir < 0 ? 1 : 0);
+  let s = SPR_CACHE.get(key);
+  if (s) return s;
+  const t = (ph * Math.PI * 2 / RUN_PHASES - n.seed) / 13;
+  const bb = [-58, -142, 58, 12], m = 7;
+  const cw = bb[2] - bb[0] + 2 * m, ch = bb[3] - bb[1] + 2 * m;
+  const px = -bb[0] + m, py = -bb[1] + m, S = 1.3;
+  const oc = document.createElement('canvas');
+  oc.width = Math.ceil(cw * S); oc.height = Math.ceil(ch * S);
+  const o = oc.getContext('2d');
+  o.setTransform(S, 0, 0, S, 0, 0);
+  o.translate(px, py);
+  ART.person(o, n.type, t, { pose: 'run', dir: n.dir, flip: n.dir < 0, seed: n.seed, look: n.look, strap: false });
+  s = { cv: oc, cw, ch, ax: px, ay: py };
+  SPR_CACHE.set(key, s);
+  return s;
+}
+// 当前车厢总人数：未就座 NPC + 就座者（含玩家就座；已就座 NPC 仍留在 npcs 中，需排除以免重复计数）+ 站立中的玩家
+function carriageCount() {
+  return B.npcs.filter(n => n.state !== 'sit').length + B.seats.filter(s => s.occ).length + (B.player.state === 'sit' ? 0 : 1);
+}
+// 抢到座后头顶大号「你」：三倍字号、升高、不停闪烁 + 摇晃
+function drawYouLabel(x, y) {
+  const fl = 0.55 + 0.45 * Math.sin(B.t * 9);
+  cx.save();
+  cx.translate(x + Math.sin(B.t * 13) * 4, y + Math.cos(B.t * 11) * 3);
+  cx.rotate(Math.sin(B.t * 7) * 0.12);
+  cx.globalAlpha = fl;
+  cx.font = 'bold 48px "ZCOOL KuaiLe","Microsoft YaHei",sans-serif';
+  cx.textAlign = 'center'; cx.textBaseline = 'middle';
+  cx.lineWidth = 7; cx.strokeStyle = ART.INK; cx.strokeText('你', 0, 0);
+  cx.fillStyle = Math.sin(B.t * 9) > 0 ? '#ffd23e' : '#ff8a5c'; cx.fillText('你', 0, 0);
+  cx.restore();
 }
 function render() {
   cx.setTransform(RS, 0, 0, RS, 0, 0);
@@ -1401,6 +1640,7 @@ function render() {
     lineCol: B.line.color, sway: B.trainSpd / 380,
     led: '下一站：' + (ledNext || ''), stationName: B.stationName,
     stationIdx: B.station % 8, platformCrowd: stopped ? (B.platformCrowd || 0) : 0,
+    count: carriageCount(), boarded: B.stationBoarded || 0, alighted: B.stationAlighted || 0,
   });
   // 座位
   B.seats.forEach((s, i) => {
@@ -1438,14 +1678,21 @@ function render() {
     const ny = n.y || AISLE_Y;
     if (n.state === 'stand') {
       const dy = Math.sin(n.seed) * 2 - Math.sin(B.t * 2.2 + n.seed) * 2;
-      cx.drawImage(standSprite(n), n.x - 55, ny - 160 + dy, 110, 180);
+      const spr = personSprite(n);
+      cx.drawImage(spr.cv, n.x - spr.ax, ny - spr.ay + dy, spr.cw, spr.ch);
       return;
     }
-    cx.save(); cx.translate(n.x, ny);
-    const pose = n.state === 'run' || n.state === 'board' ? 'run' : n.state === 'push' ? 'push' : n.state === 'sad' ? 'sad' : 'stand';
-    ART.person(cx, n.type, B.t + n.seed, { pose, dir: n.dir, flip: n.dir < 0 && pose === 'run', seed: n.seed, look: n.look, strap: false });
-    cx.restore();
-    if (n.state === 'push' || n.state === 'run') {
+    if (n.state === 'run' || n.state === 'board') {
+      const ph = Math.floor(((B.t * 13 + n.seed * 3) % (Math.PI * 2)) / (Math.PI * 2) * RUN_PHASES) & (RUN_PHASES - 1);
+      const spr = moveSprite(n, ph);
+      cx.drawImage(spr.cv, n.x - spr.ax, ny - spr.ay, spr.cw, spr.ch);
+    } else {
+      cx.save(); cx.translate(n.x, ny);
+      const pose = n.state === 'push' ? 'push' : n.state === 'sad' ? 'sad' : 'stand';
+      ART.person(cx, n.type, B.t + n.seed, { pose, dir: n.dir, seed: n.seed, look: n.look, strap: false });
+      cx.restore();
+    }
+    if (B.contest && B.contest.npc === n) {
       cx.font = 'bold 15px "ZCOOL KuaiLe","Microsoft YaHei",sans-serif';
       cx.textAlign = 'center'; cx.lineWidth = 4; cx.strokeStyle = ART.INK;
       cx.strokeText(NPCS[n.type].name, n.x, ny - 168);
@@ -1463,15 +1710,19 @@ function render() {
     cx.strokeText('你', pl.x, AISLE_Y - 142);
     cx.fillStyle = '#ffd23e'; cx.fillText('你', pl.x, AISLE_Y - 142);
   } else if (pl.seatIdx != null) {
-    // 坐到座位：绘制于站立人群之上，再加「你」标签，一眼看出抢到了
+    // 抢到座位：先跳 5 秒庆祝舞（随机 10 种），再坐下；头顶大号「你」闪烁摇晃，一眼看出抢到了
     const s = B.seats[pl.seatIdx];
-    cx.save(); cx.translate(s.x, SIT_Y);
-    ART.person(cx, 'player', B.t + pl.seed, { pose: 'sit', seed: pl.seed, expr: pl.expr });
-    cx.restore();
-    cx.font = 'bold 16px "ZCOOL KuaiLe","Microsoft YaHei",sans-serif';
-    cx.textAlign = 'center'; cx.lineWidth = 4; cx.strokeStyle = ART.INK;
-    cx.strokeText('你', s.x, SIT_Y - 118);
-    cx.fillStyle = '#ffd23e'; cx.fillText('你', s.x, SIT_Y - 118);
+    if (pl.celebrate) {
+      cx.save(); cx.translate(s.x, AISLE_Y);
+      ART.person(cx, 'player', B.t + pl.seed, { pose: 'dance', dance: pl.celebrate.dance, seed: pl.seed, expr: pl.expr });
+      cx.restore();
+      drawYouLabel(s.x, AISLE_Y - 158);
+    } else {
+      cx.save(); cx.translate(s.x, SIT_Y);
+      ART.person(cx, 'player', B.t + pl.seed, { pose: 'sit', seed: pl.seed, expr: pl.expr });
+      cx.restore();
+      drawYouLabel(s.x, SIT_Y - 176);
+    }
   }
   // 对抗进度条
   if (B.contest) {
@@ -1500,11 +1751,26 @@ function render() {
   }
   // 粒子
   B.parts.forEach(p => {
-    cx.globalAlpha = 1 - p.t / p.life;
-    if (p.kind === 'star') ART.star(cx, p.x, p.y, p.r, p.col, p.t * 6);
-    else { cx.fillStyle = p.col; cx.beginPath(); cx.arc(p.x, p.y, p.r * (1 - p.t / p.life), 0, Math.PI * 2); cx.fill(); }
+    const k = p.t / p.life;
+    if (p.kind === 'ribbon') {
+      cx.save(); cx.globalAlpha = clamp(1.25 - k, 0, 1); cx.translate(p.x, p.y); cx.rotate(p.rot);
+      cx.fillStyle = p.col; cx.fillRect(-p.r * 0.5, -p.r * 1.4, p.r, p.r * 2.8);
+      cx.globalAlpha *= 0.4; cx.fillStyle = '#fff'; cx.fillRect(-p.r * 0.5, -p.r * 1.4, p.r * 0.4, p.r * 2.8);
+      cx.restore();
+    } else if (p.kind === 'rocket') {
+      cx.globalAlpha = 1; cx.fillStyle = '#fff'; cx.beginPath(); cx.arc(p.x, p.y, 3, 0, Math.PI * 2); cx.fill();
+      cx.globalAlpha = 0.5; cx.fillStyle = p.col; cx.beginPath(); cx.arc(p.x - p.vx * 0.02, p.y + 9, 2.2, 0, Math.PI * 2); cx.fill();
+    } else if (p.kind === 'spark') {
+      cx.save(); cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = clamp(1 - k, 0, 1);
+      cx.fillStyle = p.col; cx.beginPath(); cx.arc(p.x, p.y, p.r * (1 - k * 0.5), 0, Math.PI * 2); cx.fill();
+      cx.restore();
+    } else if (p.kind === 'star') {
+      cx.globalAlpha = 1 - k; ART.star(cx, p.x, p.y, p.r, p.col, p.t * 6);
+    } else {
+      cx.globalAlpha = 1 - k; cx.fillStyle = p.col; cx.beginPath(); cx.arc(p.x, p.y, p.r * (1 - k), 0, Math.PI * 2); cx.fill();
+    }
   });
-  cx.globalAlpha = 1;
+  cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over';
   // 浮字
   B.texts.forEach(t => {
     const life = t.big ? 1.9 : 1.1;
@@ -1518,6 +1784,25 @@ function render() {
   });
   cx.globalAlpha = 1;
   cx.restore();
+  // 开局倒计时：屏幕中央超大 5→1，倒计时期间选座锁定（点座提示「还没开始哦！」）
+  if (B.phase === 'countdown') {
+    const n = Math.max(1, Math.ceil(COUNTDOWN_T - B.phaseT));
+    const into = 1 - ((COUNTDOWN_T - B.phaseT) % 1);
+    const pop = 1 + Math.max(0, into - 0.6) * 1.2;
+    cx.save();
+    cx.fillStyle = 'rgba(18,18,28,0.28)'; cx.fillRect(0, 0, W, H);
+    cx.translate(W / 2, H / 2 - 24); cx.scale(pop, pop);
+    cx.font = 'bold 210px "ZCOOL KuaiLe","Microsoft YaHei",sans-serif';
+    cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    cx.lineWidth = 16; cx.strokeStyle = ART.INK; cx.strokeText(n, 0, 0);
+    cx.fillStyle = ['#ff5a4e', '#ff8a5c', '#ffd23e', '#7ce8d4', '#6cbf4a'][5 - n] || '#ffd23e';
+    cx.fillText(n, 0, 0);
+    cx.restore();
+    cx.font = 'bold 30px "ZCOOL KuaiLe","Microsoft YaHei",sans-serif';
+    cx.textAlign = 'center'; cx.lineWidth = 6; cx.strokeStyle = ART.INK;
+    cx.strokeText('准备抢座！', W / 2, H / 2 + 132);
+    cx.fillStyle = '#fff'; cx.fillText('准备抢座！', W / 2, H / 2 + 132);
+  }
 }
 
 /* ---------- 输入 ---------- */
@@ -1597,6 +1882,8 @@ document.addEventListener('keydown', e => {
 });
 
 document.addEventListener('pointerdown', () => { AU.init(); VOICE.init(); }, { once: true });
+// 回到前台时唤醒被 Chrome 暂停的语音引擎，避免切后台再回来后播报永久消失
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { VOICE.init(); VOICE.tick(1); } });
 function onViewport() {
   if (screen === 'battle') fitCanvas();
   if (window.innerWidth > window.innerHeight) $('#rotate-hint').classList.add('hidden');
