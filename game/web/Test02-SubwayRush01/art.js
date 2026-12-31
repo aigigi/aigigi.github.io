@@ -591,28 +591,28 @@ const ART = (() => {
       circ(c, 0, -52, 58, '#ffd23e', 0);
       c.globalAlpha /= 0.25 + 0.1 * Math.sin(t * 3);
     }
-    // 腿
-    line(c, [[-32, -24], [-32, 0]], 6, P.metalD);
-    line(c, [[32, -24], [32, 0]], 6, P.metalD);
-    // 靠背
-    rr(c, -40, -88, 80, 56, 12); c.fillStyle = col.body; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
-    c.globalAlpha *= 0.4; rr(c, -32, -82, 64, 12, 6); c.fillStyle = col.light; c.fill(); c.globalAlpha /= 0.4;
+    // 腿（座位抬高后仍落到地板 y=566）
+    line(c, [[-32, -24], [-32, 26]], 6, P.metalD);
+    line(c, [[32, -24], [32, 26]], 6, P.metalD);
+    // 靠背（加高，坐下后头肩露出靠背之上，不被站立人群挡住）
+    rr(c, -40, -104, 80, 72, 12); c.fillStyle = col.body; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
+    c.globalAlpha *= 0.4; rr(c, -32, -98, 64, 12, 6); c.fillStyle = col.light; c.fill(); c.globalAlpha /= 0.4;
     // 坐垫
     rr(c, -43, -38, 86, 17, 8); c.fillStyle = col.dark; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
     c.globalAlpha *= 0.35; rr(c, -38, -36, 76, 6, 3); c.fillStyle = col.light; c.fill(); c.globalAlpha /= 0.35;
     // 扶手
-    line(c, [[-43, -44], [-43, -62]], 5, P.metal);
-    line(c, [[43, -44], [43, -62]], 5, P.metal);
-    if (type === 'priority') heart(c, 0, -62, 1.6, '#ff5a4e');
-    else if (type === 'golden') { star(c, 0, -62, 11, '#fff3c9', Math.sin(t * 2) * 0.2); star(c, -30, -96, 5, '#ffd23e', t * 2); star(c, 32, -90, 4, '#fff3c9', -t * 1.6); }
+    line(c, [[-43, -44], [-43, -66]], 5, P.metal);
+    line(c, [[43, -44], [43, -66]], 5, P.metal);
+    if (type === 'priority') heart(c, 0, -72, 1.6, '#ff5a4e');
+    else if (type === 'golden') { star(c, 0, -72, 11, '#fff3c9', Math.sin(t * 2) * 0.2); star(c, -30, -110, 5, '#ffd23e', t * 2); star(c, 32, -104, 4, '#fff3c9', -t * 1.6); }
     else if (type === 'window') {
-      rr(c, -12, -72, 24, 18, 4); c.fillStyle = '#c9f0ff'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = INK; c.stroke();
-      line(c, [[0, -72], [0, -54]], 2, INK); line(c, [[-12, -63], [12, -63]], 2, INK);
+      rr(c, -12, -88, 24, 18, 4); c.fillStyle = '#c9f0ff'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = INK; c.stroke();
+      line(c, [[0, -88], [0, -70]], 2, INK); line(c, [[-12, -79], [12, -79]], 2, INK);
     }
     if (o.hi) {
       c.globalAlpha *= 0.5 + 0.3 * Math.sin(t * 6);
       c.lineWidth = 4; c.strokeStyle = o.hi;
-      rr(c, -48, -94, 96, 98, 14); c.stroke();
+      rr(c, -48, -110, 96, 114, 14); c.stroke();
       c.globalAlpha /= 0.5 + 0.3 * Math.sin(t * 6);
     }
     c.restore();
