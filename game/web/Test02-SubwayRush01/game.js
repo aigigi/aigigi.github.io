@@ -270,7 +270,7 @@ const AU = (() => {
     }
   }
   // ---- 作者侧音频资产：audio/manifest.json 声明的文件 → 背景音乐 / 音效 ----
-  const ASSET_V = '0.0.10';
+  const ASSET_V = '0.0.11';
   const assets = { bgm: null, sfx: {} };
   let bgmSrc = null, offCtx = null;
   function decode(ab) {
@@ -1320,10 +1320,12 @@ function render() {
   cx.save();
   if (B.shake > 0) cx.translate(rnd(-B.shake, B.shake) * 0.5, rnd(-B.shake, B.shake) * 0.5);
   const stopped = ['scan', 'doors', 'rush', 'contest', 'settle'].includes(B.phase);
+  // 「下一站」LED：进站中显示即将停靠的本站；其余阶段显示真正的下一站（与播报一致）
+  const ledNext = B.phase === 'arrive' ? B.stationName : (nextStationInfo().next || B.stationName);
   ART.carriage(cx, W, H, B.t, {
     door: B.door, scroll: B.scroll, stopped, night: B.line.night,
     lineCol: B.line.color, sway: B.trainSpd / 380,
-    led: '下一站：' + (B.stationName || ''), stationName: B.stationName,
+    led: '下一站：' + (ledNext || ''), stationName: B.stationName,
     stationIdx: B.station % 8, platformCrowd: stopped ? (B.platformCrowd || 0) : 0,
   });
   // 座位

@@ -356,7 +356,9 @@ canvas { display: block; }
   position: absolute; left: 50%; top: 34%; transform: translateX(-50%);
   z-index: 20; pointer-events: none;
   font-size: 3em; color: var(--cream); white-space: nowrap;
-  text-shadow: 3px 3px 0 var(--ink), -2px -2px 0 var(--ink), 2px -2px 0 var(--ink), -2px 2px 0 var(--ink), 0 8px 0 var(--coral-d);
+  /* 单层描边字：不再用多层偏移 text-shadow 叠出重影 */
+  -webkit-text-stroke: .1em var(--ink); paint-order: stroke fill;
+  text-shadow: 0 .18em .5em rgba(24, 22, 34, .45);
   animation: banner-pop 2.2s ease forwards;
 }
 @keyframes banner-pop {
