@@ -270,7 +270,7 @@ const AU = (() => {
     }
   }
   // ---- 作者侧音频资产：audio/manifest.json 声明的文件 → 背景音乐 / 音效 ----
-  const ASSET_V = '0.0.12';
+  const ASSET_V = '0.0.12-b2';
   const assets = { bgm: null, sfx: {} };
   let bgmSrc = null, offCtx = null;
   function decode(ab) {
@@ -679,15 +679,33 @@ const SEAT_X = i => 292 + i * 92;
 const SEAT_Y = 540;
 const SIT_Y = 536;
 const AISLE_Y = 686;
-// 拥挤度：从起点站的基础人数逐站 +2~3 人，越往市中心越挤；上限为原上限(16)的约 5 倍+座位
+// 拥挤度由"距市中心远近"决定：外郊起点站基础人数，向市中心每站 +2~3 人，
+// 距二环核心 5 站以内加速挤到密不透风的上限；换乘站另加 4~5 倍上下客潮
 const STAND_BASE = 14, STAND_GROWTH = 2.5, STAND_CAP = 112;
 const HUB_STAND_ALIGHT = 12;
-const HUB = new Set(['苹果园', '金安桥', '军事博物馆', '公主坟', '木樨地', '复兴门', '西单', '天安门西', '天安门东', '王府井', '东单', '建国门', '国贸', '大望路', '四惠', '四惠东', '西直门', '东直门', '北京站', '崇文门', '宣武门', '菜市口', '平安里', '车公庄', '鼓楼大街', '雍和宫', '东四十条', '朝阳门', '东大桥', '呼家楼', '金台路', '双井', '十里河', '潘家园', '宋家庄', '海淀黄庄', '人民大学', '国家图书馆', '白石桥南', '六里桥', '七里庄', '西局', '丰台站', '首经贸', '草桥', '新宫', '芍药居', '太阳宫', '三元桥', '团结湖', '金台夕照', '慈寿寺', '巴沟', '苏州街', '知春路', '西土城', '北土城', '惠新西街南口', '和平西桥', '光熙门', '望京西', '霍营', '立水桥', '清河站', '西二旗', '天通苑', '北苑', '大屯路东', '磁器口', '蒲黄榆', '刘家窑', '荣京东街', '荣昌东街', '同济南路', '经海路', '次渠', '褡裢坡', '常营', '草房', '通州北苑', '果园', '九棵树', '梨园', '土桥', '花庄', '环球度假区']);
+// 换乘站：按官方 bjsubway.com 线网核对（2026-12-31，110 个换乘站）+ 铁路枢纽（北京站/朝阳站）+ 核心地标（天安门东/西）
+const HUB = new Set(['苹果园', '公主坟', '军事博物馆', '木樨地', '复兴门', '西单', '王府井', '东单', '建国门', '永安里', '国贸', '大望路', '管庄', '花庄', '环球度假区', '西直门', '积水潭', '鼓楼大街', '雍和宫', '东直门', '东四十条', '朝阳门', '崇文门', '前门', '宣武门', '车公庄', '工人体育场', '团结湖', '朝阳公园', '东坝北', '西苑', '海淀黄庄', '人民大学', '国家图书馆', '平安里', '菜市口', '北京南站', '角门西', '新宫', '宋家庄', '蒲黄榆', '磁器口', '东四', '北新桥', '和平西桥', '惠新西街南口', '大屯路东', '立水桥', '天通苑', '金安桥', '慈寿寺', '白石桥南', '二里沟', '南锣鼓巷', '东大桥', '呼家楼', '金台路', '运河商务区', '北运河东', '北京西站', '达官营', '珠市口', '双井', '九龙山', '朱辛庄', '回龙观东大街', '霍营', '奥林匹克公园', '北土城', '安华桥', '永定门外', '大红门', '郭公庄', '丰台南路', '七里庄', '六里桥', '巴沟', '苏州街', '知春路', '西土城', '牡丹园', '芍药居', '太阳宫', '三元桥', '十里河', '草桥', '首经贸', '丰台站', '西局', '长春桥', '苏州桥', '大钟寺', '蓟门桥', '北太平庄', '光熙门', '西坝河', '清河站', '西二旗', '望京西', '望京', '红庙', '景风门', '丽泽商务区', '六道口', '马连洼', '东管头南', '天通苑东', '次渠', '荣昌东街', '阎村东', '北京站', '朝阳站', '天安门东', '天安门西']);
+// 中心度：官方站序上从二环核心（2号线整环+各线内环站）BFS 最短站数；石厂=18、燕山=28
+const NET = (() => {
+  const adj = {};
+  LINES.forEach(L => L.stations.forEach((n, i) => {
+    adj[n] = adj[n] || [];
+    if (i) { adj[n].push(L.stations[i - 1]); adj[L.stations[i - 1]].push(n); }
+  }));
+  const CORE = ['西直门', '积水潭', '鼓楼大街', '安定门', '雍和宫', '东直门', '东四十条', '朝阳门', '建国门', '北京站', '崇文门', '前门', '和平门', '宣武门', '长椿街', '复兴门', '阜成门', '车公庄', '西单', '王府井', '东单', '天安门西', '天安门东', '平安里', '西四', '灵境胡同', '北海北', '南锣鼓巷', '什刹海', '东四', '灯市口', '张自忠路', '北新桥', '金鱼胡同', '中国美术馆', '新街口'];
+  const dist = {}; CORE.forEach(n => { if (adj[n]) dist[n] = 0; });
+  const q = Object.keys(dist);
+  while (q.length) { const n = q.shift(); adj[n].forEach(m => { if (dist[m] == null) { dist[m] = dist[n] + 1; q.push(m); } }); }
+  return { dist, D0: dist['石厂'] || 18 };
+})();
 // 站立密集网格：多排纵深、小间距，挤得密不透风
 const STAND_COLS = 32, STAND_ROWS = 4, STAND_X0 = 250, STAND_X1 = 1030;
 const STAND_ROW_Y = [664, 676, 688, 700];
 const isHub = () => HUB.has(B.stationName);
-const standTarget = () => Math.min(STAND_CAP, Math.round(STAND_BASE + B.station * STAND_GROWTH));
+const standTarget = () => {
+  const d = NET.dist[B.stationName] ?? NET.D0;
+  return Math.min(STAND_CAP, Math.round(STAND_BASE + STAND_GROWTH * Math.max(0, NET.D0 - d) + (d <= 5 ? (5 - d) * 14 : 0)));
+};
 function slotPos(k) {
   const col = k % STAND_COLS, row = Math.floor(k / STAND_COLS) % STAND_ROWS;
   return { x: STAND_X0 + (col + 0.5) / STAND_COLS * (STAND_X1 - STAND_X0) + rnd(-6, 6), y: STAND_ROW_Y[row] + rnd(-3, 3) };
@@ -803,15 +821,13 @@ function startStation(first) {
     else { n.state = 'stand'; if (n.slot == null) claimStandSpot(n, true); }
   });
   B.npcs = keep;
-  // 换乘站：标记一批站立乘客本站下车，并额外补入等量新乘客（上下客约普通站 4~5 倍）
-  let hubAlight = 0;
-  if (hub) {
-    const standers = keep.filter(n => n.state === 'stand');
-    hubAlight = Math.min(HUB_STAND_ALIGHT, standers.length);
-    for (let i = 0; i < hubAlight; i++) standers[i].willAlight = true;
-  }
-  // 上车人数：逐站 +2~3 越往市中心越挤；换乘站再补入下车量
-  const target = Math.min(STAND_CAP + hubAlight, standTarget() + hubAlight);
+  // 下车人数：换乘站固定一批站立乘客下车（4~5 倍潮）；驶向外郊拥挤度下降时多余的人也下车，车厢明显变空
+  const standers = keep.filter(n => n.state === 'stand');
+  const base = standTarget();
+  const alightN = Math.min(standers.length, Math.max(hub ? HUB_STAND_ALIGHT : 0, standers.length - base));
+  for (let i = 0; i < alightN; i++) standers[i].willAlight = true;
+  // 上车人数：中心度决定目标人数；换乘站再补入下车量
+  const target = Math.min(STAND_CAP + alightN, base + alightN);
   const pool = hub ? Object.keys(NPCS) : effLine.pool;
   for (let i = B.npcs.length; i < target; i++) {
     const type = pick(pool);
@@ -925,15 +941,13 @@ function openDoors() {
       s.occ = null; s.glow = 1;
     }
   });
-  // 换乘站：一批站立乘客也下车（走出车门），与涌入的新乘客形成约 4~5 倍上下客潮
-  if (isHub()) {
-    for (let i = B.npcs.length - 1; i >= 0; i--) {
-      const n = B.npcs[i];
-      if (n.state === 'stand' && n.willAlight) {
-        const doorX = n.x < 640 ? 140 : 1140;
-        B.exits.push({ type: n.type, x: n.x, y: n.y, dir: doorX > n.x ? 1 : -1, doorX, t: 0, seed: n.seed, look: n.look });
-        B.npcs.splice(i, 1);
-      }
+  // 下车的站立乘客（换乘站潮 / 驶向外郊的多余人数）走出车门
+  for (let i = B.npcs.length - 1; i >= 0; i--) {
+    const n = B.npcs[i];
+    if (n.state === 'stand' && n.willAlight) {
+      const doorX = n.x < 640 ? 140 : 1140;
+      B.exits.push({ type: n.type, x: n.x, y: n.y, dir: doorX > n.x ? 1 : -1, doorX, t: 0, seed: n.seed, look: n.look });
+      B.npcs.splice(i, 1);
     }
   }
   // NPC 选座：每个空座吸引有限争夺者（真实抢座），其余乘客走回/留在站立位，避免全员踩踏
