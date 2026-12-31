@@ -7,21 +7,121 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const ri = (a, b) => Math.floor(rnd(a, b + 1));
 const pick = arr => arr[ri(0, arr.length - 1)];
 
-/* ---------- 存档 ---------- */
+/* ---------- 存档 / 账号（加密） ---------- */
 const SAVE_KEY = 'subway-seat-rush-v1';
+const DB_KEY = 'subway-seat-rush-accounts';
+const DB_FILE = 'players.enc.json';
 const defaultSave = () => ({
-  coins: 100, stars: {},
+  coins: 100, stars: {}, ver: 2,
   upg: { str: 0, react: 0, scan: 0, energy: 0, shoes: 0, luck: 0 },
   claimed: {},
   stats: { seats: 0, wins: 0, perfect: 0, predicts: 0, golden: 0, contest: 0, strongman: 0, master: 0, night: 0 },
   bestEndless: 0, mute: false,
 });
+function mergeSave(raw) {
+  const s = defaultSave();
+  Object.assign(s, raw || {});
+  if (s.ver !== 2) { s.stars = {}; s.ver = 2; }
+  s.upg = Object.assign(defaultSave().upg, s.upg);
+  s.stats = Object.assign(defaultSave().stats, s.stats);
+  return s;
+}
 let SV = defaultSave();
-try { Object.assign(SV, JSON.parse(localStorage.getItem(SAVE_KEY) || '{}')); } catch (e) { /* 新存档 */ }
-if (SV.ver !== 2) { SV.stars = {}; SV.ver = 2; }
-SV.upg = Object.assign(defaultSave().upg, SV.upg);
-SV.stats = Object.assign(defaultSave().stats, SV.stats);
-const persist = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SV)); } catch (e) { /* 隐私模式 */ } };
+let CUR = null;
+let CURPW = null;
+let DB = { accounts: {} };
+
+/* 轻量加密：优先 WebCrypto AES-GCM；非安全上下文回退 RC4+校验和 */
+const te = new TextEncoder(), td = new TextDecoder();
+const b64e = u => btoa(String.fromCharCode(...u));
+const b64d = s => Uint8Array.from(atob(s), ch => ch.charCodeAt(0));
+function fnv(str) { let h = 0x811c9dc5; for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h >>> 0; }
+function kdfBytes(pw, salt) {
+  let s = fnv(pw + '|' + salt) || 1;
+  const out = new Uint8Array(32);
+  for (let i = 0; i < 32; i++) { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; out[i] = (s ^ (pw.charCodeAt(i % pw.length) || 0)) & 255; }
+  return out;
+}
+function rc4(key, data) {
+  const S = new Uint8Array(256); for (let i = 0; i < 256; i++) S[i] = i;
+  let j = 0;
+  for (let i = 0; i < 256; i++) { j = (j + S[i] + key[i % key.length]) & 255; const t = S[i]; S[i] = S[j]; S[j] = t; }
+  let i = 0; j = 0; const out = new Uint8Array(data.length);
+  for (let n = 0; n < data.length; n++) { i = (i + 1) & 255; j = (j + S[i]) & 255; const t = S[i]; S[i] = S[j]; S[j] = t; out[n] = data[n] ^ S[(S[i] + S[j]) & 255]; }
+  return out;
+}
+const hasSubtle = () => !!(window.crypto && crypto.subtle);
+async function aesKey(pw, salt) {
+  const base = await crypto.subtle.importKey('raw', te.encode(pw), 'PBKDF2', false, ['deriveKey']);
+  return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: te.encode(salt), iterations: 60000, hash: 'SHA-256' }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function encryptSave(pw, salt, obj) {
+  const json = JSON.stringify(obj);
+  if (hasSubtle()) {
+    const iv = crypto.getRandomValues(new Uint8Array(12));
+    const key = await aesKey(pw, salt);
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, te.encode(json)));
+    return { scheme: 2, iv: b64e(iv), data: b64e(ct) };
+  }
+  const ct = rc4(kdfBytes(pw, salt), te.encode(json));
+  return { scheme: 1, data: b64e(ct), sum: fnv(json) };
+}
+async function decryptSave(pw, rec) {
+  if (rec.scheme === 2) {
+    const key = await aesKey(pw, rec.salt);
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64d(rec.iv) }, key, b64d(rec.data));
+    return JSON.parse(td.decode(pt));
+  }
+  const json = td.decode(rc4(kdfBytes(pw, rec.salt), b64d(rec.data)));
+  if (fnv(json) !== rec.sum) throw new Error('bad password');
+  return JSON.parse(json);
+}
+function loadLocalDB() { try { return JSON.parse(localStorage.getItem(DB_KEY) || '{"accounts":{}}'); } catch (e) { return { accounts: {} }; } }
+async function loadDB() {
+  DB = loadLocalDB();
+  try {
+    const r = await fetch(DB_FILE, { cache: 'no-store' });
+    if (r.ok) { const f = await r.json(); if (f && f.accounts) Object.keys(f.accounts).forEach(u => { if (!DB.accounts[u]) DB.accounts[u] = f.accounts[u]; }); }
+  } catch (e) { /* 程序目录无存档文件 */ }
+  return DB;
+}
+function saveDB() { try { localStorage.setItem(DB_KEY, JSON.stringify(DB)); } catch (e) { /* 隐私模式 */ } }
+const persist = () => {
+  if (CUR && CURPW && DB.accounts[CUR]) {
+    const rec = DB.accounts[CUR];
+    encryptSave(CURPW, rec.salt, SV).then(enc => { rec.iv = enc.iv; rec.data = enc.data; rec.scheme = enc.scheme; rec.sum = enc.sum; saveDB(); markDirty(); });
+  } else { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SV)); } catch (e) { /* 隐私模式 */ } }
+};
+let dbDirty = false;
+function markDirty() { dbDirty = true; const b = $('#btn-save-dir'); if (b) b.classList.add('dirty'); }
+function exportDB() {
+  const blob = new Blob([JSON.stringify(DB, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = DB_FILE; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  dbDirty = false; const b = $('#btn-save-dir'); if (b) b.classList.remove('dirty');
+  toast('已导出 ' + DB_FILE + '，放到游戏目录即可自动读取');
+}
+async function writeDBToDir() {
+  if (!window.showSaveFilePicker) { exportDB(); return; }
+  try {
+    const h = await window.showSaveFilePicker({ suggestedName: DB_FILE, types: [{ description: '加密存档', accept: { 'application/json': ['.json'] } }] });
+    const w = await h.createWritable(); await w.write(JSON.stringify(DB, null, 1)); await w.close();
+    dbDirty = false; const b = $('#btn-save-dir'); if (b) b.classList.remove('dirty');
+    toast('已写入程序目录 ' + DB_FILE);
+  } catch (e) { if (e && e.name !== 'AbortError') exportDB(); }
+}
+function importDB(file) {
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const f = JSON.parse(rd.result);
+      if (!f || !f.accounts) throw 0;
+      Object.keys(f.accounts).forEach(u => { DB.accounts[u] = f.accounts[u]; });
+      saveDB(); toast('导入成功，共 ' + Object.keys(DB.accounts).length + ' 个账号'); refreshAccountHint();
+    } catch (e) { toast('存档文件无效'); }
+  };
+  rd.readAsText(file);
+}
 
 /* ---------- 数据 ---------- */
 const NPCS = {
@@ -172,7 +272,7 @@ const AU = (() => {
     }
   }
   // ---- 作者侧音频资产：audio/manifest.json 声明的文件 → 背景音乐 / 音效 ----
-  const ASSET_V = '0.0.6';
+  const ASSET_V = '0.0.7';
   const assets = { bgm: null, sfx: {} };
   let bgmSrc = null, offCtx = null;
   function decode(ab) {
@@ -285,6 +385,7 @@ function show(id) {
   if (id === 'levels') buildLevels();
   if (id === 'shop') buildShop();
   if (id === 'ach') buildAch();
+  if (id === 'account') refreshAccountHint();
   refreshCoins();
 }
 function refreshCoins() {
@@ -307,11 +408,66 @@ function muteIcon() {
   });
 }
 
+/* ---------- 账号登录 / 注册 ---------- */
+let accMode = 'login';
+function refreshAccountHint() {
+  const n = Object.keys(DB.accounts).length;
+  const e = $('#acc-hint');
+  if (e) e.textContent = n ? '本目录已有 ' + n + ' 个账号 · 输入用户名登录，未注册会自动转为注册' : '还没有账号 · 输入用户名与密码即可注册';
+  const legacy = localStorage.getItem(SAVE_KEY);
+  const lg = $('#acc-legacy');
+  if (lg) lg.classList.toggle('hidden', !(legacy && !n));
+}
+function setAccMode(m) {
+  accMode = m;
+  $('#acc-title').textContent = m === 'login' ? '欢迎回来' : '创建账号';
+  $('#acc-sub').textContent = m === 'login' ? '登录以加载你的游戏进度' : '设置用户名与密码，进度将加密保存';
+  $('#acc-confirm-row').classList.toggle('hidden', m !== 'register');
+  $('#acc-submit').textContent = m === 'login' ? '登录 / 检测用户名' : '注册并进入';
+  $('#acc-switch').textContent = m === 'login' ? '没有账号？直接注册' : '已有账号？返回登录';
+  $('#acc-pass').autocomplete = m === 'login' ? 'current-password' : 'new-password';
+}
+function accError(msg) { const e = $('#acc-error'); e.textContent = msg; e.classList.remove('hidden'); AU.sfx('error'); }
+function accClearError() { $('#acc-error').classList.add('hidden'); }
+async function accountSubmit() {
+  accClearError();
+  const u = $('#acc-user').value.trim();
+  const p = $('#acc-pass').value;
+  if (!u) { accError('请输入用户名'); return; }
+  if (!/^[A-Za-z0-9_\u4e00-\u9fa5]{2,16}$/.test(u)) { accError('用户名 2-16 位，仅限中英文 / 数字 / 下划线'); return; }
+  if (!p) { accError('请输入密码'); return; }
+  const rec = DB.accounts[u];
+  if (accMode === 'login' && !rec) { setAccMode('register'); $('#acc-user').value = u; $('#acc-pass').value = ''; $('#acc-pass2').value = ''; accError('未检测到该用户名，已转为注册，请设置密码'); return; }
+  if (accMode === 'register') {
+    if (rec) { accError('该用户名已注册，请直接登录'); setAccMode('login'); return; }
+    if (p.length < 4) { accError('密码至少 4 位'); return; }
+    if (p !== $('#acc-pass2').value) { accError('两次密码不一致'); return; }
+    const salt = b64e(crypto.getRandomValues(new Uint8Array(8)));
+    let initial = defaultSave();
+    try { const lg = localStorage.getItem(SAVE_KEY); if (lg) initial = mergeSave(JSON.parse(lg)); } catch (e) { /* 无旧存档 */ }
+    const enc = await encryptSave(p, salt, initial);
+    DB.accounts[u] = { salt, scheme: enc.scheme, iv: enc.iv, data: enc.data, sum: enc.sum, created: Date.now() };
+    CUR = u; CURPW = p; SV = initial; saveDB(); markDirty();
+    AU.sfx('unlock'); toast('注册成功，欢迎 ' + u + '！');
+    enterGame();
+    return;
+  }
+  try {
+    const save = await decryptSave(p, rec);
+    CUR = u; CURPW = p; SV = mergeSave(save); saveDB();
+    AU.sfx('unlock'); toast('欢迎回来，' + u + '！');
+    enterGame();
+  } catch (e) { accError('密码不正确'); }
+}
+function enterGame() { $('#acc-pass').value = ''; $('#acc-pass2').value = ''; accClearError(); show('menu'); }
+function logout() { CUR = null; CURPW = null; dbDirty = false; setAccMode('login'); $('#acc-user').value = ''; $('#acc-pass').value = ''; show('account'); }
+
 /* ---------- 主菜单 / 线路 / 商店 / 成就 ---------- */
 function refreshMenu() {
   const next = LINES.findIndex((l, i) => !SV.stars[i]);
   $('#adventure-sub').textContent = next === -1 ? '全部通关 · 自由重温' : LINES[next].name;
   $('#endless-sub').textContent = '最佳 ' + SV.bestEndless + ' 站';
+  const mu = $('#menu-user'); if (mu) mu.textContent = CUR ? '乘客 · ' + CUR : '访客';
 }
 function buildLevels() {
   const row = $('#level-row'); row.innerHTML = '';
@@ -1161,6 +1317,22 @@ $('#btn-ach').onclick = () => { AU.init(); AU.sfx('click'); show('ach'); };
 $('#btn-help').onclick = () => { AU.init(); AU.sfx('click'); $('#modal-help').classList.remove('hidden'); };
 $('#btn-help-close').onclick = () => { AU.sfx('click'); $('#modal-help').classList.add('hidden'); };
 
+/* ---------- 账号 UI ---------- */
+const accForm = $('#acc-form');
+if (accForm) accForm.addEventListener('submit', e => { e.preventDefault(); AU.init(); accountSubmit(); });
+const accSwitch = $('#acc-switch');
+if (accSwitch) accSwitch.onclick = () => { AU.sfx('click'); accClearError(); setAccMode(accMode === 'login' ? 'register' : 'login'); };
+const accUser = $('#acc-user');
+if (accUser) accUser.addEventListener('input', accClearError);
+const btnExport = $('#btn-export'); if (btnExport) btnExport.onclick = () => { AU.sfx('click'); exportDB(); };
+const fileImport = $('#file-import');
+const btnImport = $('#btn-import'); if (btnImport && fileImport) btnImport.onclick = () => { AU.sfx('click'); fileImport.click(); };
+if (fileImport) fileImport.onchange = () => { if (fileImport.files[0]) importDB(fileImport.files[0]); fileImport.value = ''; };
+const btnSaveDir = $('#btn-save-dir'); if (btnSaveDir) btnSaveDir.onclick = () => { AU.sfx('click'); writeDBToDir(); };
+const btnLogout = $('#btn-logout'); if (btnLogout) btnLogout.onclick = () => { AU.sfx('click'); logout(); };
+const btnPauseLogout = $('#btn-pause-logout'); if (btnPauseLogout) btnPauseLogout.onclick = () => { AU.sfx('click'); B = null; logout(); };
+const btnPauseExport = $('#btn-pause-export'); if (btnPauseExport) btnPauseExport.onclick = () => { AU.sfx('click'); exportDB(); };
+
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('#modal-help').classList.contains('hidden')) $('#modal-help').classList.add('hidden');
 });
@@ -1204,6 +1376,7 @@ function loop(now) {
   const t = now / 1000;
   if (screen === 'loading') ART.cast($('#load-cast'), t);
   if (screen === 'menu') ART.mascot($('#menu-mascot'), t);
+  if (screen === 'account') { const am = $('#acc-mascot'); if (am) ART.mascot(am, t); }
   if (screen === 'levels') ART.deco($('#levels-deco-canvas'), t);
   if (screen === 'battle' && B) {
     if (!B.paused && !B.over) update(dt * B.speed);
@@ -1229,7 +1402,7 @@ const loadTimer = setInterval(() => {
   $('#load-tip').textContent = prog < 40 ? '正在加载…' : prog < 80 ? '乘客们正在候车…' : '抢座大师还在热身…';
   if (prog >= 100) {
     clearInterval(loadTimer);
-    setTimeout(() => { show('menu'); }, 350);
+    setTimeout(() => { loadDB().then(() => { setAccMode('login'); show('account'); }); }, 350);
   }
 }, 120);
 requestAnimationFrame(loop);

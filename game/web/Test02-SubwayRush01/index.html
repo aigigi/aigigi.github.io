@@ -6,7 +6,7 @@
 <title>地铁抢座大作战 · Subway Seat Rush</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=0.0.6">
+<link rel="stylesheet" href="style.css?v=0.0.7">
 </head>
 <body>
 <div id="app">
@@ -24,6 +24,56 @@
     <p class="health-note">健康游戏忠告：抵制不良游戏，拒绝盗版游戏。注意自我保护，谨防受骗上当。适度游戏益脑，沉迷游戏伤身。合理安排时间，享受健康生活。</p>
   </section>
 
+  <!-- ============ 账号登录 / 注册 ============ -->
+  <section id="screen-account" class="screen hidden">
+    <div class="menu-bg soft">
+      <div class="m-stripe"></div>
+      <div class="m-light c1"></div><div class="m-light c2"></div>
+      <div class="m-rail"></div>
+    </div>
+    <div class="topbar">
+      <div class="coin-pill acc-brand"><svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="9" fill="#ffd23e" stroke="#33323e" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="#e8a020" stroke-width="2"/></svg><span>地铁抢座</span></div>
+      <button class="round-btn mute-btn" data-mute title="声音开关"></button>
+      <button class="round-btn fs-btn" data-fullscreen title="全屏 (F)"></button>
+    </div>
+    <div class="acc-wrap">
+      <div class="acc-card">
+        <canvas id="acc-mascot" width="240" height="240"></canvas>
+        <h2 id="acc-title" class="acc-title">欢迎回来</h2>
+        <p id="acc-sub" class="acc-sub">登录以加载你的游戏进度</p>
+        <p id="acc-hint" class="acc-hint"></p>
+        <p id="acc-legacy" class="acc-legacy hidden">检测到本机旧存档，注册后会自动继承进度。</p>
+        <form id="acc-form" class="acc-form" autocomplete="off">
+          <label class="acc-field">
+            <span class="acc-label">用户名</span>
+            <input id="acc-user" name="username" type="text" maxlength="16" placeholder="2-16 位中英文 / 数字 / 下划线" autocomplete="username" spellcheck="false">
+          </label>
+          <label class="acc-field">
+            <span class="acc-label">密码</span>
+            <input id="acc-pass" name="password" type="password" maxlength="32" placeholder="至少 4 位" autocomplete="current-password">
+          </label>
+          <label class="acc-field hidden" id="acc-confirm-row">
+            <span class="acc-label">确认密码</span>
+            <input id="acc-pass2" name="confirm" type="password" maxlength="32" placeholder="再输入一次密码" autocomplete="new-password">
+          </label>
+          <p id="acc-error" class="acc-error hidden"></p>
+          <button id="acc-submit" class="candy-btn coral acc-submit" type="submit">登录 / 检测用户名</button>
+          <button id="acc-switch" class="acc-switch" type="button">没有账号？直接注册</button>
+        </form>
+        <div class="acc-data">
+          <span class="acc-data-title">存档管理</span>
+          <div class="acc-data-btns">
+            <button id="btn-save-dir" class="mini-btn" type="button" title="把加密存档写入程序目录">写入目录</button>
+            <button id="btn-export" class="mini-btn" type="button" title="下载 players.enc.json">导出存档</button>
+            <button id="btn-import" class="mini-btn" type="button" title="导入 players.enc.json">导入存档</button>
+            <input id="file-import" type="file" accept=".json,application/json" class="hidden">
+          </div>
+          <p class="acc-note">密码加密后才保存，进度存于本机浏览器；导出 <b>players.enc.json</b> 放到游戏目录即可自动读取。</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <!-- ============ 主菜单 ============ -->
   <section id="screen-menu" class="screen hidden">
     <div class="menu-bg">
@@ -33,6 +83,8 @@
       <canvas id="menu-mascot" width="300" height="300"></canvas>
     </div>
     <div class="topbar">
+      <div class="user-pill" id="menu-user">访客</div>
+      <button class="round-btn logout-btn" id="btn-logout" title="退出登录"><svg viewBox="0 0 24 24"><path d="M13 4 H6 a2 2 0 0 0 -2 2 v12 a2 2 0 0 0 2 2 h7" fill="none" stroke="#33323e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M10 12 h10 M17 8 l4 4 -4 4" fill="none" stroke="#33323e" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div class="coin-pill"><svg viewBox="0 0 24 24" class="ic"><circle cx="12" cy="12" r="9" fill="#ffd23e" stroke="#33323e" stroke-width="2"/><circle cx="12" cy="12" r="5" fill="none" stroke="#e8a020" stroke-width="2"/></svg><span id="menu-coins">0</span></div>
       <button class="round-btn mute-btn" data-mute title="声音开关"></button>
       <button class="round-btn fs-btn" data-fullscreen title="全屏 (F)"></button>
@@ -49,7 +101,7 @@
       <button class="cat-btn" id="btn-ach"><canvas width="72" height="72" data-icon="trophy"></canvas><span>成就</span></button>
       <button class="cat-btn" id="btn-help"><canvas width="72" height="72" data-icon="help"></canvas><span>帮助</span></button>
     </div>
-    <span class="ver-tag">v0.0.6</span>
+    <span class="ver-tag">v0.0.7</span>
   </section>
 
   <!-- ============ 线路选择 ============ -->
@@ -143,6 +195,10 @@
           <button class="candy-btn coral" id="btn-resume">继续游戏</button>
           <button class="candy-btn teal" id="btn-restart-pause">重新开始</button>
           <button class="candy-btn cream" id="btn-quit-pause">退出车厢</button>
+          <div class="pause-data">
+            <button class="mini-btn" id="btn-pause-export" type="button">导出存档</button>
+            <button class="mini-btn" id="btn-pause-logout" type="button">退出登录</button>
+          </div>
         </div>
       </div>
       <div id="overlay-result" class="overlay hidden">
@@ -185,7 +241,7 @@
 
   <div id="toast" class="hidden"></div>
 </div>
-<script src="art.js?v=0.0.6"></script>
-<script src="game.js?v=0.0.6"></script>
+<script src="art.js?v=0.0.7"></script>
+<script src="game.js?v=0.0.7"></script>
 </body>
 </html>
