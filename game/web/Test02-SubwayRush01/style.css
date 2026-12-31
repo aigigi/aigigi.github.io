@@ -295,7 +295,8 @@ canvas { display: block; }
 .open-short { display: none; }
 /* 小舞台（窄屏 / 手机）：HUD 紧凑化，保证可点可读、互不遮挡 */
 #stage.compact #hud > div { gap: .4em; }
-#stage.compact .hud-mid { top: 4.2em; }
+/* 横屏中列保持顶行（LED「下一站」屏上方）；竖屏小缩放时顶行会压到 LED，故下移第二行（恰在 LED 下方） */
+@media (orientation: portrait) { #stage.compact .hud-mid { top: 4.2em; } }
 #stage.compact .station-bar { width: 16em; }
 #stage.compact .scan-label { display: none; }
 #stage.compact .open-full { display: none; }
@@ -340,7 +341,7 @@ canvas { display: block; }
 .station-flags { position: absolute; inset: 0; }
 .station-flags i { position: absolute; top: 50%; width: .45em; height: .45em; border-radius: 50%; background: var(--cream); border: 2px solid var(--ink); transform: translate(-50%, -50%); }
 .station-head { position: absolute; top: -1.15em; left: 0; width: 1.9em; height: 1.4em; transform: translateX(-50%); transition: left .4s; filter: drop-shadow(0 2px 0 rgba(0,0,0,.35)); }
-.led-hud { font-size: .8em; color: #ffe27a; background: rgba(46, 46, 64, .75); border-radius: .5em; padding: .1em .8em; letter-spacing: .08em; }
+.led-hud { display: none; font-size: .8em; color: #ffe27a; background: rgba(46, 46, 64, .75); border-radius: .5em; padding: .1em .8em; letter-spacing: .08em; }
 .hearts { font-size: 1.2em; color: var(--danger); text-shadow: 0 2px 0 var(--ink); letter-spacing: .1em; }
 .hearts .off { color: #5a5a6e; }
 #phase-hint {

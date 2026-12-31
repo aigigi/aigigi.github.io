@@ -270,7 +270,7 @@ const AU = (() => {
     }
   }
   // ---- 作者侧音频资产：audio/manifest.json 声明的文件 → 背景音乐 / 音效 ----
-  const ASSET_V = '0.0.9-b2';
+  const ASSET_V = '0.0.10';
   const assets = { bgm: null, sfx: {} };
   let bgmSrc = null, offCtx = null;
   function decode(ab) {
@@ -350,7 +350,7 @@ const VOICE = (() => {
     if (!synth || SV.mute || !text) return false;
     if (!voice) voice = pickVoice();
     try {
-      synth.cancel();
+      // 排队播放而非 cancel：避免上一句被截断、几句挤在一起
       const u = new SpeechSynthesisUtterance(text);
       u.lang = 'zh-CN'; if (voice) u.voice = voice;
       u.rate = 1.02; u.pitch = 1; u.volume = 1;
@@ -358,11 +358,15 @@ const VOICE = (() => {
       return true;
     } catch (e) { return false; }
   }
-  function announce(cur, next, terminal) {
+  function announce(cur, terminal) {
     const txt = terminal
       ? cur + '站到了，本次列车终点站，请下车的乘客带好随身物品。'
-      : next ? cur + '站到了，下一站，' + next + '。' : cur + '站到了。';
+      : cur + '站到了。';
     return speak(txt);
+  }
+  function preview(next, terminal) {
+    if (terminal || !next) return false;
+    return speak('下一站，' + next + '。');
   }
   function depart(next, terminal) {
     const txt = terminal || !next
@@ -371,7 +375,7 @@ const VOICE = (() => {
     return speak(txt);
   }
   function stop() { if (synth) { try { synth.cancel(); } catch (e) {} } }
-  return { init, speak, announce, depart, stop, get available() { return !!synth; }, get voiceName() { return voice ? voice.name : null; }, get speaking() { return !!synth && synth.speaking; } };
+  return { init, speak, announce, preview, depart, stop, get available() { return !!synth; }, get voiceName() { return voice ? voice.name : null; }, get speaking() { return !!synth && synth.speaking; } };
 })();
 
 /* ---------- 屏幕管理 ---------- */
@@ -762,25 +766,34 @@ function startStation(first) {
     B.seats[B.player.seatIdx].occ = null;
     B.player.seatIdx = null;
   }
-  B.player.state = 'stand'; B.player.x = 176; B.player.dir = 1;
+  // 玩家留在上一站的位置（让座/抢座失败后就地站着），不瞬移回门口
+  if (first) { B.player.x = 176; B.player.dir = 1; }
+  B.player.state = 'stand';
+  B.player.x = clamp(B.player.x, 200, 1080);
   B.target = null; B.pred = null; B.contest = null; B.duels = []; B.wonThisStation = false;
-  B.npcs = []; B.exits = []; B.rushGrace = 0;
+  B.exits = []; B.rushGrace = 0; B.idleT = 0;
   B.seats.forEach(s => { s.aura = null; s.revealed = false; s.glow = 0; });
   // 决定下车乘客（至少 1 人）
   const occSeats = B.seats.filter(s => s.occ);
   occSeats.forEach(s => { s.occ.alight = Math.random() < 0.42; s.occ.fidget = false; });
   if (occSeats.length && !occSeats.some(s => s.occ.alight)) pick(occSeats).occ.alight = true;
-  // 车厢内站立乘客（拥挤的北京地铁）：十几个站着的人，开门后冲向空座
+  // 站立乘客跨站保留原位（不跳来跳去），仅补充新上车的人
   const effLine = B.mode === 'endless' ? LINES[Math.min(LINES.length - 1, Math.floor(B.station / 2))] : line;
+  const keep = B.npcs.filter(n => n.state === 'stand' || n.state === 'run' || n.state === 'push');
+  keep.forEach(n => { n.state = 'stand'; n.target = null; n.seatIdx = null; n.arrived = false; });
+  B.npcs = keep;
   const standCount = ri(12, 16);
-  for (let i = 0; i < standCount; i++) {
+  for (let i = B.npcs.length; i < standCount; i++) {
     const type = pick(effLine.pool);
-    B.npcs.push({
+    const n = {
       type, str: NPCS[type].str, run: NPCS[type].run * (0.9 + effLine.mul * 0.1),
-      x: 235 + (i + 0.5) / standCount * 820 + rnd(-14, 14), y: AISLE_Y + rnd(-4, 12),
+      x: first ? 235 + (i + 0.5) / standCount * 820 + rnd(-14, 14) : (Math.random() < 0.5 ? 150 : 1130),
+      y: AISLE_Y + rnd(-4, 12),
       state: 'stand', target: null, seatIdx: null,
       dir: Math.random() < 0.5 ? -1 : 1, seed: rnd(0, 6), arrived: false, look: ART.makeLook(type),
-    });
+    };
+    if (!first) claimStandSpot(n);
+    B.npcs.push(n);
   }
   B.platformCrowd = ri(3, 7);
   B.phase = 'arrive'; B.phaseT = 0;
@@ -788,8 +801,7 @@ function startStation(first) {
   B.stationName = stName;
   banner(stName + ' 到了');
   AU.sfx('brake');
-  const nx = nextStationInfo();
-  VOICE.announce(stName, nx.next, nx.terminal);
+  B.voiceStep = 0; B.voiceClock = 0;
   updateHUD();
 }
 function banner(txt) {
@@ -806,7 +818,7 @@ function addParts(x, y, n, col, spd, kind) {
     B.parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - spd * 0.4, r: rnd(3, 7), col, t: 0, life: rnd(0.4, 0.8), kind: kind || 'circle' });
   }
 }
-function addText(x, y, txt, col) { B.texts.push({ x, y, txt, col, t: 0 }); }
+function addText(x, y, txt, col, big) { B.texts.push({ x, y, txt, col, t: 0, big: !!big }); }
 
 function doScan() {
   if (!B || B.over || B.paused) return;
@@ -858,10 +870,12 @@ function resolvePrediction() {
   if (B.pred.alight) {
     B.score += 100; B.predictsOK++; SV.stats.predicts++;
     addText(s.x, SEAT_Y - 140, '预测成功 +100', '#6cbf4a');
+    addText(s.x, SEAT_Y - 210, '挺厉害啊，你怎么知道我要下车？', '#6cbf4a', true);
     AU.sfx('predict');
   } else {
     B.score = Math.max(0, B.score - 30); B.predictsBad++;
     addText(s.x, SEAT_Y - 140, '预测失误 -30', '#ff5a4e');
+    addText(s.x, SEAT_Y - 210, '猜错咯，我才不下车！', '#ff5a4e', true);
     AU.sfx('bad');
   }
 }
@@ -884,6 +898,7 @@ function openDoors() {
   });
   // NPC 选座：多人冲向同几个空座（真实抢座），没有空座的继续站着
   const empties = B.seats.map((s, i) => ({ s, i })).filter(o => !o.s.occ);
+  const claimed = {};
   B.npcs.forEach(n => {
     if (!empties.length) { n.state = 'stand'; n.target = null; return; }
     let best = null, bestScore = -1e9;
@@ -892,8 +907,11 @@ function openDoors() {
       if (n.type === 'granny' && s.type === 'priority') v += 70;
       if (n.type === 'master' && s.type === 'golden') v += 90;
       if (n.type === 'veteran' && s.type === 'golden') v += 40;
+      v -= (claimed[i] || 0) * 90;
+      if (B.target === i) v -= 70;
       if (v > bestScore) { bestScore = v; best = i; }
     });
+    claimed[best] = (claimed[best] || 0) + 1;
     n.target = best; n.state = 'run'; n.arrived = false; n.dir = B.seats[best].x > n.x ? 1 : -1;
   });
   // 玩家冲向目标
@@ -959,6 +977,7 @@ function endContest(playerWin) {
     s.occ = { type: npc.type, seed: npc.seed, look: npc.look };
     B.contestLost++;
     addText(s.x, SEAT_Y - 140, '被挤开了…', '#ff5a4e');
+    addText(s.x, SEAT_Y - 210, '你还得练啊！', '#ff5a4e', true);
     AU.sfx('lose');
   }
   B.phase = 'rush'; B.phaseT = 0;
@@ -991,11 +1010,15 @@ function npcSit(n, idx) {
 }
 // NPC 之间抢座：输家重新找空座，直到坐满
 function retarget(n) {
-  const free = B.seats.map((s, i) => ({ s, i })).filter(o => !o.s.occ && B.target !== o.i
+  const open = B.seats.map((s, i) => ({ s, i })).filter(o => !o.s.occ);
+  if (!open.length) { n.state = 'stand'; n.target = null; return; }
+  const unclaimed = open.filter(o => B.target !== o.i
     && !B.duels.some(d => d.seatIdx === o.i)
     && !B.npcs.some(m => m !== n && m.target === o.i && (m.state === 'run' || m.state === 'push')));
-  if (free.length) { const f = pick(free); n.target = f.i; n.state = 'run'; n.arrived = false; n.dir = f.s.x > n.x ? 1 : -1; }
-  else { n.state = 'stand'; n.target = null; n.dir = Math.random() < 0.5 ? -1 : 1; claimStandSpot(n); }
+  const pool = unclaimed.length ? unclaimed : open;
+  let best = null, bd = 1e9;
+  pool.forEach(o => { const d = Math.abs(o.s.x - n.x) - SEAT_VALUE[o.s.type] * 0.6; if (d < bd) { bd = d; best = o; } });
+  n.target = best.i; n.state = 'run'; n.arrived = false; n.dir = best.s.x > n.x ? 1 : -1;
 }
 // 站立的乘客分散到过道两侧，避免叠在一起挡住 seated 乘客
 function claimStandSpot(n) {
@@ -1033,10 +1056,19 @@ function resolveDuels(dt) {
     B.duels.splice(i, 1);
   }
 }
+// 站间运行时长 = 原 1.3s/1.5s 的三倍，保证播报员把三段话说完、句间有停顿
+const ARRIVE_T = 3.9, DEPART_T = 4.5, NEXT_SAY_AT = 2.6;
 function update(dt) {
   if (B.over) return;
   B.t += dt; B.elapsed += dt; B.phaseT += dt;
   B.shake = Math.max(0, B.shake - dt * 30);
+  // 第二段播报独立计时：即使玩家提前开门、扫描段变短，也会停顿后报下一站
+  B.voiceClock = (B.voiceClock || 0) + dt;
+  if (B.voiceStep === 1 && B.voiceClock >= NEXT_SAY_AT) {
+    const nx = nextStationInfo();
+    VOICE.preview(nx.next, nx.terminal);
+    B.voiceStep = 2;
+  }
   const line = B.line;
   // 扫描动画
   if (B.scanAnim) {
@@ -1046,8 +1078,8 @@ function update(dt) {
   // 门 & 列车
   const doorTarget = ['doors', 'rush', 'contest'].includes(B.phase) ? 1 : 0;
   B.door += (doorTarget - B.door) * Math.min(1, dt * 5);
-  if (B.phase === 'arrive') B.trainSpd = Math.max(0, 380 * (1 - B.phaseT / 1.2));
-  else if (B.phase === 'depart') B.trainSpd = Math.min(380, 380 * (B.phaseT / 1.2));
+  if (B.phase === 'arrive') B.trainSpd = Math.max(0, 380 * (1 - B.phaseT / ARRIVE_T));
+  else if (B.phase === 'depart') B.trainSpd = Math.min(380, 380 * (B.phaseT / DEPART_T));
   else B.trainSpd = 0;
   B.scroll += B.trainSpd * dt;
   // 粒子 / 浮字
@@ -1057,8 +1089,8 @@ function update(dt) {
     if (p.t >= p.life) B.parts.splice(i, 1);
   }
   for (let i = B.texts.length - 1; i >= 0; i--) {
-    const t = B.texts[i]; t.t += dt; t.y -= 40 * dt;
-    if (t.t > 1.1) B.texts.splice(i, 1);
+    const t = B.texts[i]; t.t += dt; t.y -= (t.big ? 26 : 40) * dt;
+    if (t.t > (t.big ? 1.9 : 1.1)) B.texts.splice(i, 1);
   }
   // 下车乘客移动
   for (let i = B.exits.length - 1; i >= 0; i--) {
@@ -1074,9 +1106,12 @@ function update(dt) {
   }
   switch (B.phase) {
     case 'arrive':
-      if (B.phaseT >= 1.3) {
+      if (B.phaseT >= ARRIVE_T) {
         B.phase = 'scan'; B.phaseT = 0;
         B.seats.forEach(s => { if (s.occ && s.occ.alight) s.occ.fidget = true; });
+        // 第一段：到站播报（车停稳后）
+        VOICE.announce(B.stationName, nextStationInfo().terminal);
+        B.voiceStep = 1; B.voiceClock = 0;
         updateHUD();
       }
       break;
@@ -1099,13 +1134,19 @@ function update(dt) {
       }
       break;
     case 'depart':
-      if (B.phaseT >= 1.5) nextStation();
+      if (B.phaseT >= DEPART_T) nextStation();
       break;
   }
   updateHUD();
 }
 function updateRush(dt) {
   const ct = B.contest;
+  // 站着的 NPC 定时找空座：有空座就去抢，不傻站
+  B.idleT = (B.idleT || 0) + dt;
+  if (B.idleT > 0.5) {
+    B.idleT = 0;
+    if (B.seats.some(s => !s.occ)) B.npcs.forEach(n => { if (n.state === 'stand') retarget(n); });
+  }
   // 玩家移动
   const pl = B.player;
   if (pl.state === 'run' && B.target != null) {
@@ -1376,10 +1417,14 @@ function render() {
   cx.globalAlpha = 1;
   // 浮字
   B.texts.forEach(t => {
-    cx.globalAlpha = clamp(1.1 - t.t, 0, 1);
-    cx.font = 'bold 26px "ZCOOL KuaiLe","Microsoft YaHei",sans-serif';
-    cx.textAlign = 'center'; cx.lineWidth = 5; cx.strokeStyle = ART.INK; cx.strokeText(t.txt, t.x, t.y);
-    cx.fillStyle = t.col; cx.fillText(t.txt, t.x, t.y);
+    const life = t.big ? 1.9 : 1.1;
+    cx.globalAlpha = clamp(life - t.t, 0, 1);
+    const fs = t.big ? (t.txt.length > 12 ? 34 : 42) : 26;
+    cx.font = 'bold ' + fs + 'px "ZCOOL KuaiLe","Microsoft YaHei",sans-serif';
+    const half = t.txt.length * fs * 0.5 + 12;
+    const tx = clamp(t.x, half, W - half);
+    cx.textAlign = 'center'; cx.lineWidth = t.big ? 7 : 5; cx.strokeStyle = ART.INK; cx.strokeText(t.txt, tx, t.y);
+    cx.fillStyle = t.col; cx.fillText(t.txt, tx, t.y);
   });
   cx.globalAlpha = 1;
   cx.restore();
