@@ -87,6 +87,7 @@ async function loadDB() {
 }
 function saveDB() { try { localStorage.setItem(DB_KEY, JSON.stringify(DB)); } catch (e) { /* 隐私模式 */ } }
 const persist = () => {
+  if (cloud.ready) { writeLocalCache(cloud.username); cloudSchedulePush(); return; }
   if (CUR && CURPW && DB.accounts[CUR]) {
     const rec = DB.accounts[CUR];
     encryptSave(CURPW, rec.salt, SV).then(enc => { rec.iv = enc.iv; rec.data = enc.data; rec.scheme = enc.scheme; rec.sum = enc.sum; saveDB(); markDirty(); });
@@ -138,7 +139,7 @@ const SEAT_VALUE = { normal: 18, window: 24, priority: 26, golden: 60 };
 const SEAT_SCORE = { normal: 100, window: 120, priority: 130, golden: 400 };
 const SEAT_NAME = { normal: '普通座', window: '靠窗座', priority: '爱心座', golden: '黄金座' };
 const LINES = [
-  { name:"1号线·八通线·S1线", color:"#c23a30", pool:["commuter"], count:[2,2], mul:1, accPen:0, window:5.5, golden:0, goal:22, foe:"commuter", stations:["石厂","小园","栗园庄","上岸","桥户营","四道桥","金安桥","苹果园","古城","八角游乐园","八宝山","玉泉路","五棵松","万寿路","公主坟","军事博物馆","木樨地","南礼士路","复兴门","西单","天安门西","天安门东","王府井","东单","建国门","永安里","国贸","大望路","四惠","四惠东","高碑店","传媒大学","双桥","管庄","八里桥","通州北苑","果园","九棵树","梨园","临河里","土桥","花庄","环球度假区"] },
+  { name:"S1线·1号线·八通线", color:"#c23a30", pool:["commuter"], count:[2,2], mul:1, accPen:0, window:5.5, golden:0, goal:22, foe:"commuter", stations:["石厂","小园","栗园庄","上岸","桥户营","四道桥","金安桥","苹果园","古城","八角游乐园","八宝山","玉泉路","五棵松","万寿路","公主坟","军事博物馆","木樨地","南礼士路","复兴门","西单","天安门西","天安门东","王府井","东单","建国门","永安里","国贸","大望路","四惠","四惠东","高碑店","传媒大学","双桥","管庄","八里桥","通州北苑","果园","九棵树","梨园","临河里","土桥","花庄","环球度假区"] },
   { name:"2号线", color:"#006098", pool:["commuter"], count:[2,2], mul:1.02, accPen:0.01, window:5.4, golden:0, goal:9, foe:"commuter", stations:["西直门","积水潭","鼓楼大街","安定门","雍和宫","东直门","东四十条","朝阳门","建国门","北京站","崇文门","前门","和平门","宣武门","长椿街","复兴门","阜成门","车公庄"] },
   { name:"3号线", color:"#e4002b", pool:["commuter","worker"], count:[2,2], mul:1.04, accPen:0.01, window:5.4, golden:0, goal:5, foe:"worker", stations:["东四十条","工人体育场","团结湖","朝阳公园","石佛营","朝阳站","姚家园","东坝南","东坝","东坝北"] },
   { name:"4号线·大兴线", color:"#008e9c", pool:["worker","commuter"], count:[2,2], mul:1.05, accPen:0.02, window:5.3, golden:0, goal:18, foe:"worker", priority:true, stations:["安河桥北","北宫门","西苑","圆明园","北京大学东门","中关村","海淀黄庄","人民大学","魏公村","国家图书馆","动物园","西直门","新街口","平安里","西四","灵境胡同","西单","宣武门","菜市口","陶然亭","北京南站","马家堡","角门西","公益西桥","新宫","西红门","高米店北","高米店南","枣园","清源路","黄村西大街","黄村火车站","义和庄","生物医药基地","天宫院"] },
@@ -158,7 +159,7 @@ const LINES = [
   { name:"18号线", color:"#6a5aa8", pool:["veteran","worker"], count:[4,5], mul:1.3, accPen:0.11, window:4.3, golden:0.17, goal:6, foe:"veteran", stations:["马连洼","上地软件园","东北旺","龙泽西","回龙观西大街","文华路","霍营","霍营东","天通苑","太平庄","天通苑东"] },
   { name:"19号线", color:"#d4a017", pool:["fitness","strongman"], count:[4,5], mul:1.32, accPen:0.12, window:4.2, golden:0.18, goal:5, foe:"strongman", stations:["牡丹园","北太平庄","积水潭","平安里","太平桥","牛街","景风门","草桥","新发地","新宫"] },
   { name:"22号线", color:"#e8603c", pool:["fitness","strongman"], count:[4,5], mul:1.34, accPen:0.12, window:4.1, golden:0.19, goal:10, foe:"strongman", stations:["红庙","慈云寺","甘露园","定福庄","管庄","永顺","运河商务区","芙蓉西路","北运河东","潞源","潞源东","燕郊","神威大街","潮白大街","高楼","齐心庄","马坊物流港","马昌营","国农港","平谷"] },
-  { name:"房山线·燕房线", color:"#e8603c", night:true, pool:["worker","student","veteran"], count:[5,5], mul:1.38, accPen:0.14, window:4, golden:0.2, goal:12, foe:"worker", stations:["东管头南","首经贸","花乡东桥","白盆窑","郭公庄","大葆台","稻田","长阳","篱笆房","广阳城","良乡大学城北","良乡大学城","良乡大学城西","良乡南关","苏庄","阎村东","紫草坞","阎村","星城","大石河东","马各庄","饶乐府","房山城关","燕山"] },
+  { name:"燕房线·房山线", color:"#e8603c", night:true, pool:["worker","student","veteran"], count:[5,5], mul:1.38, accPen:0.14, window:4, golden:0.2, goal:12, foe:"worker", stations:["燕山","房山城关","饶乐府","马各庄","大石河东","星城","阎村","紫草坞","阎村东","苏庄","良乡南关","良乡大学城西","良乡大学城","良乡大学城北","广阳城","篱笆房","长阳","稻田","大葆台","郭公庄","白盆窑","花乡东桥","首经贸","东管头南"] },
   { name:"昌平线", color:"#de82b1", pool:["veteran","strongman","worker"], count:[5,5], mul:1.43, accPen:0.15, window:3.8, golden:0.22, goal:10, foe:"strongman", stations:["昌平西山口","十三陵景区","昌平","昌平东关","北邵洼","南邵","沙河高教园","沙河","巩华城","朱辛庄","生命科学园","西二旗","清河站","朱房北","清河小营桥","学知园","六道口","学院桥","西土城","蓟门桥"] },
   { name:"西郊线", color:"#e4002b", pool:["veteran","strongman","worker"], count:[5,5], mul:1.45, accPen:0.16, window:3.7, golden:0.23, goal:3, foe:"strongman", stations:["巴沟","颐和园西门","茶棚","万安","国家植物园","香山"] },
   { name:"首都机场线", color:"#a2a5b5", pool:["strongman","veteran","fitness","worker"], count:[5,5], mul:1.46, accPen:0.17, window:3.6, golden:0.24, goal:2, foe:"strongman", stations:["东直门","三元桥","3号航站楼","2号航站楼"] },
@@ -269,7 +270,7 @@ const AU = (() => {
     }
   }
   // ---- 作者侧音频资产：audio/manifest.json 声明的文件 → 背景音乐 / 音效 ----
-  const ASSET_V = '0.0.8';
+  const ASSET_V = '0.0.9';
   const assets = { bgm: null, sfx: {} };
   let bgmSrc = null, offCtx = null;
   function decode(ab) {
@@ -410,10 +411,15 @@ let accMode = 'login';
 function refreshAccountHint() {
   const n = Object.keys(DB.accounts).length;
   const e = $('#acc-hint');
-  if (e) e.textContent = n ? '本目录已有 ' + n + ' 个账号 · 输入用户名登录，未注册会自动转为注册' : '还没有账号 · 输入用户名与密码即可注册';
+  if (e) {
+    if (cloud.ok) e.textContent = cloud.ready ? ('云端已登录 · ' + cloud.username + ' · 进度自动同步') : '云端同步可用 · 输入用户名登录，未注册会自动转为注册';
+    else e.textContent = n ? ('离线模式 · 本机已有 ' + n + ' 个账号 · 输入用户名登录') : '离线模式 · 输入用户名与密码即可注册（本机保存）';
+  }
+  const cs = $('#acc-cloud-status');
+  if (cs) { cs.textContent = cloud.ok ? '云端同步已连接' : '云端不可达 · 离线本机存档'; cs.classList.toggle('off', !cloud.ok); }
   const legacy = localStorage.getItem(SAVE_KEY);
   const lg = $('#acc-legacy');
-  if (lg) lg.classList.toggle('hidden', !(legacy && !n));
+  if (lg) lg.classList.toggle('hidden', !(legacy && !n && !cloud.ok));
 }
 function setAccMode(m) {
   accMode = m;
@@ -433,6 +439,7 @@ async function accountSubmit() {
   if (!u) { accError('请输入用户名'); return; }
   if (!/^[A-Za-z0-9_\u4e00-\u9fa5]{2,16}$/.test(u)) { accError('用户名 2-16 位，仅限中英文 / 数字 / 下划线'); return; }
   if (!p) { accError('请输入密码'); return; }
+  if (cloud.ok) { await cloudAccountSubmit(u, p); return; }
   const rec = DB.accounts[u];
   if (accMode === 'login' && !rec) { setAccMode('register'); $('#acc-user').value = u; $('#acc-pass').value = ''; $('#acc-pass2').value = ''; accError('未检测到该用户名，已转为注册，请设置密码'); return; }
   if (accMode === 'register') {
@@ -457,14 +464,133 @@ async function accountSubmit() {
   } catch (e) { accError('密码不正确'); }
 }
 function enterGame() { $('#acc-pass').value = ''; $('#acc-pass2').value = ''; accClearError(); show('menu'); }
-function logout() { CUR = null; CURPW = null; dbDirty = false; setAccMode('login'); $('#acc-user').value = ''; $('#acc-pass').value = ''; show('account'); }
+function logout() { CUR = null; CURPW = null; dbDirty = false; cloudClearSession(); setAccMode('login'); $('#acc-user').value = ''; $('#acc-pass').value = ''; show('account'); }
+
+/* ---------- 云同步（Cloudflare Workers + D1） ---------- */
+const CLOUD_SESSION_KEY = 'subway-seat-rush-cloud';
+const cloud = {
+  base: (typeof window !== 'undefined' && window.__SR_API) || localStorage.getItem('sr-api-base') || '/api',
+  ok: false, ready: false, username: null, token: null, pushTimer: null,
+};
+function cloudHeaders(auth) {
+  const h = { 'content-type': 'application/json' };
+  if (auth && cloud.token) h['authorization'] = 'Bearer ' + cloud.token;
+  return h;
+}
+async function cloudFetch(path, opts = {}, timeout = 6000) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeout);
+  try {
+    const r = await fetch(cloud.base + path, Object.assign({}, opts, { signal: ctrl.signal }));
+    let body = null; try { body = await r.json(); } catch (e) { /* 非 JSON */ }
+    return { status: r.status, ok: r.ok, body };
+  } finally { clearTimeout(t); }
+}
+function cloudSaveSession(username, token) {
+  cloud.username = username; cloud.token = token; cloud.ready = true;
+  try { localStorage.setItem(CLOUD_SESSION_KEY, JSON.stringify({ username, token })); } catch (e) { /* 隐私模式 */ }
+}
+function cloudClearSession() {
+  cloud.username = null; cloud.token = null; cloud.ready = false;
+  clearTimeout(cloud.pushTimer);
+  try { localStorage.removeItem(CLOUD_SESSION_KEY); } catch (e) { /* ignore */ }
+}
+function cloudReadSession() { try { return JSON.parse(localStorage.getItem(CLOUD_SESSION_KEY) || 'null'); } catch (e) { return null; } }
+async function cloudInit() {
+  try { const r = await cloudFetch('/health', { method: 'GET' }, 3500); cloud.ok = !!(r.ok && r.body && r.body.ok); }
+  catch (e) { cloud.ok = false; }
+  return cloud.ok;
+}
+async function cloudRegister(username, password, seedSave) {
+  const r = await cloudFetch('/register', { method: 'POST', headers: cloudHeaders(false), body: JSON.stringify({ username, password, save: seedSave || defaultSave() }) });
+  if (r.ok && r.body && r.body.token) { cloudSaveSession(username, r.body.token); return { ok: true, save: r.body.save }; }
+  return { ok: false, status: r.status, error: (r.body && r.body.error) || '云端注册失败' };
+}
+async function cloudLogin(username, password) {
+  const r = await cloudFetch('/login', { method: 'POST', headers: cloudHeaders(false), body: JSON.stringify({ username, password }) });
+  if (r.ok && r.body && r.body.token) { cloudSaveSession(username, r.body.token); return { ok: true, save: r.body.save }; }
+  return { ok: false, status: r.status, error: (r.body && r.body.error) || '云端登录失败' };
+}
+async function cloudPull() {
+  const r = await cloudFetch('/save', { method: 'GET', headers: cloudHeaders(true) });
+  if (r.ok && r.body && r.body.save) return r.body.save;
+  if (r.status === 401) cloudClearSession();
+  return null;
+}
+async function cloudPush() {
+  if (!cloud.ready || !cloud.token) return false;
+  const r = await cloudFetch('/save', { method: 'PUT', headers: cloudHeaders(true), body: JSON.stringify({ save: SV }) });
+  if (r.status === 401) { cloudClearSession(); return false; }
+  return r.ok;
+}
+function cloudSchedulePush() {
+  if (!cloud.ready) return;
+  clearTimeout(cloud.pushTimer);
+  cloud.pushTimer = setTimeout(() => { cloudPush().catch(() => {}); }, 1200);
+}
+function localCacheKey(u) { return SAVE_KEY + ':' + u; }
+function readLocalCache(u) { try { return JSON.parse(localStorage.getItem(localCacheKey(u)) || 'null'); } catch (e) { return null; } }
+function writeLocalCache(u) { try { localStorage.setItem(localCacheKey(u), JSON.stringify(SV)); } catch (e) { /* ignore */ } }
+// 云端为主，保留两边较高的无尽最佳与已领成就，静音偏好跟随本机。
+function mergeCloudSave(cloudSave, localSave) {
+  const s = mergeSave(cloudSave || {});
+  if (localSave) {
+    const l = mergeSave(localSave);
+    s.bestEndless = Math.max(s.bestEndless || 0, l.bestEndless || 0);
+    s.claimed = Object.assign({}, l.claimed, s.claimed);
+    s.mute = l.mute;
+  }
+  return s;
+}
+// 一次性迁移：取进度更高的一侧为本体，合并成就与无尽最佳。
+function migrateMerge(cloudSave, localSave) {
+  const c = mergeSave(cloudSave || {}), l = mergeSave(localSave || {});
+  const prog = x => (x.stats.seats || 0) + (x.stats.wins || 0) + (x.bestEndless || 0);
+  const base = prog(l) > prog(c) ? l : c;
+  base.bestEndless = Math.max(c.bestEndless || 0, l.bestEndless || 0);
+  base.claimed = Object.assign({}, c.claimed, l.claimed);
+  return base;
+}
+async function cloudAccountSubmit(u, p) {
+  const btn = $('#acc-submit'); const old = btn.textContent; btn.disabled = true; btn.textContent = '连接云端…';
+  try {
+    if (accMode === 'register') {
+      if (p.length < 4) { accError('密码至少 4 位'); return; }
+      if (p !== $('#acc-pass2').value) { accError('两次密码不一致'); return; }
+      let seed = defaultSave();
+      try { const lg = localStorage.getItem(SAVE_KEY); if (lg) seed = mergeSave(JSON.parse(lg)); } catch (e) { /* 无旧存档 */ }
+      const res = await cloudRegister(u, p, seed);
+      if (!res.ok) {
+        if (res.status === 409) { accError('该用户名已注册，请直接登录'); setAccMode('login'); }
+        else accError(res.error);
+        return;
+      }
+      CUR = u; CURPW = null; SV = mergeSave(res.save); writeLocalCache(u);
+      AU.sfx('unlock'); toast('注册成功，欢迎 ' + u + '！'); enterGame(); cloudSchedulePush();
+      return;
+    }
+    const res = await cloudLogin(u, p);
+    if (!res.ok) {
+      if (res.status === 404) { setAccMode('register'); $('#acc-user').value = u; $('#acc-pass').value = ''; $('#acc-pass2').value = ''; accError('未检测到该用户名，已转为注册，请设置密码'); }
+      else if (res.status === 401) accError('密码不正确');
+      else accError(res.error);
+      return;
+    }
+    let save = res.save;
+    const localRec = DB.accounts[u];
+    if (localRec) { try { save = migrateMerge(save, await decryptSave(p, localRec)); } catch (e) { /* 本地密码不一致则忽略 */ } }
+    try { const lg = localStorage.getItem(SAVE_KEY); if (lg) save = migrateMerge(save, JSON.parse(lg)); } catch (e) { /* ignore */ }
+    CUR = u; CURPW = null; SV = mergeSave(save); writeLocalCache(u);
+    AU.sfx('unlock'); toast('欢迎回来，' + u + '！'); enterGame(); cloudSchedulePush();
+  } finally { btn.disabled = false; btn.textContent = old; }
+}
 
 /* ---------- 主菜单 / 线路 / 商店 / 成就 ---------- */
 function refreshMenu() {
   const next = LINES.findIndex((l, i) => !SV.stars[i]);
   $('#adventure-sub').textContent = next === -1 ? '全部通关 · 自由重温' : LINES[next].name;
   $('#endless-sub').textContent = '最佳 ' + SV.bestEndless + ' 站';
-  const mu = $('#menu-user'); if (mu) mu.textContent = CUR ? '乘客 · ' + CUR : '访客';
+  const mu = $('#menu-user'); if (mu) mu.textContent = CUR ? '乘客 · ' + CUR + (cloud.ready ? ' · 云同步' : '') : '访客';
 }
 function buildLevels() {
   const row = $('#level-row'); row.innerHTML = '';
@@ -1329,6 +1455,7 @@ const btnSaveDir = $('#btn-save-dir'); if (btnSaveDir) btnSaveDir.onclick = () =
 const btnLogout = $('#btn-logout'); if (btnLogout) btnLogout.onclick = () => { AU.sfx('click'); logout(); };
 const btnPauseLogout = $('#btn-pause-logout'); if (btnPauseLogout) btnPauseLogout.onclick = () => { AU.sfx('click'); B = null; logout(); };
 const btnPauseExport = $('#btn-pause-export'); if (btnPauseExport) btnPauseExport.onclick = () => { AU.sfx('click'); exportDB(); };
+const btnPauseSync = $('#btn-pause-sync'); if (btnPauseSync) btnPauseSync.onclick = async () => { AU.sfx('click'); if (!cloud.ready) { toast('当前为离线本机存档'); return; } btnPauseSync.disabled = true; const ok = await cloudPush().catch(() => false); btnPauseSync.disabled = false; toast(ok ? '已同步到云端' : '同步失败，请稍后再试'); };
 
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('#modal-help').classList.contains('hidden')) $('#modal-help').classList.add('hidden');
@@ -1382,8 +1509,27 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
+/* ---------- 启动收尾：探测云端，有有效会话则自动登录 ---------- */
+async function finishBoot() {
+  await loadDB();
+  await cloudInit();
+  const sess = cloudReadSession();
+  if (cloud.ok && sess && sess.token) {
+    cloud.token = sess.token; cloud.username = sess.username;
+    const save = await cloudPull();
+    if (save) {
+      cloud.ready = true; CUR = sess.username; CURPW = null;
+      SV = mergeCloudSave(save, readLocalCache(sess.username)); writeLocalCache(sess.username);
+      setAccMode('login'); show('menu'); cloudSchedulePush();
+      return;
+    }
+    cloudClearSession();
+  }
+  setAccMode('login'); show('account');
+}
+
 /* ---------- QA 钩子 ---------- */
-window.__SR = { get B() { return B; }, update, render, startBattle, show, SV, doTap, doScan, markSeat, openDoors, LINES };
+window.__SR = { get B() { return B; }, get SV() { return SV; }, get CUR() { return CUR; }, update, render, startBattle, show, doTap, doScan, markSeat, openDoors, LINES, cloud, cloudInit, cloudPush, cloudPull, cloudRegister, cloudLogin, accountSubmit, persist, refreshAccountHint, finishBoot };
 
 /* ---------- 启动 ---------- */
 muteIcon();
@@ -1399,7 +1545,7 @@ const loadTimer = setInterval(() => {
   $('#load-tip').textContent = prog < 40 ? '正在加载…' : prog < 80 ? '乘客们正在候车…' : '抢座大师还在热身…';
   if (prog >= 100) {
     clearInterval(loadTimer);
-    setTimeout(() => { loadDB().then(() => { setAccMode('login'); show('account'); }); }, 350);
+    setTimeout(() => { finishBoot(); }, 350);
   }
 }, 120);
 requestAnimationFrame(loop);
