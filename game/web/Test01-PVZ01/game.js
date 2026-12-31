@@ -85,6 +85,7 @@ async function loadDB() {
 }
 function saveDB() { try { localStorage.setItem(DB_KEY, JSON.stringify(DB)); } catch (e) { /* 隐私模式 */ } }
 const persist = () => {
+  if (cloud.ready) { writeLocalCache(cloud.username); cloudSchedulePush(); return; }
   if (CUR && CURPW && DB.accounts[CUR]) {
     const rec = DB.accounts[CUR];
     encryptSave(CURPW, rec.salt, SV).then(enc => { rec.iv = enc.iv; rec.data = enc.data; rec.scheme = enc.scheme; rec.sum = enc.sum; saveDB(); markDirty(); });
@@ -293,12 +294,13 @@ const AU = (() => {
     sfxGain = ctx.createGain(); sfxGain.gain.value = 0.5; sfxGain.connect(master);
     nextT = ctx.currentTime + 0.1;
     timer = setInterval(schedule, 110);
+    startBgm();
   }
   const MEL = [72, 0, 74, 76, 79, 0, 76, 74, 72, 0, 74, 76, 81, 79, 76, 74];
   const BASS = [48, 43, 45, 43];
   const f = m => 440 * Math.pow(2, (m - 69) / 12);
   function schedule() {
-    if (!ctx) return;
+    if (!ctx || bgmSrc) return;
     const dur = 60 / 108 / 2;
     while (nextT < ctx.currentTime + 0.25) {
       const m = MEL[step % 16];
@@ -334,6 +336,8 @@ const AU = (() => {
     const t = ctx.currentTime;
     if (last[name] && t - last[name] < 0.06) return;
     last[name] = t;
+    const ab = assets.sfx[name];
+    if (ab) { playBuf(ab, sfxGain, false, 1); return; }
     switch (name) {
       case 'click': pluck(660, t, 0.08, sfxGain, 'triangle', 0.3); break;
       case 'place': pluck(330, t, 0.1, sfxGain, 'triangle', 0.4); pluck(495, t + 0.06, 0.12, sfxGain, 'triangle', 0.35); noise(t, 0.08, 0.15, 800); break;
@@ -364,8 +368,64 @@ const AU = (() => {
       case 'yeti': sweep(160, 60, t, 0.4, 'sawtooth', 0.3); noise(t, 0.3, 0.3, 300); break;
     }
   }
+  // ---- 作者侧音频资产：audio/manifest.json 声明的文件 → 背景音乐 / 音效 ----
+  const ASSET_V = '0.0.6';
+  const assets = { bgm: null, sfx: {} };
+  let bgmSrc = null, offCtx = null;
+  function decode(ab) {
+    let c = ctx;
+    if (!c) {
+      const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (!OAC) return Promise.reject(new Error('no audio context'));
+      c = offCtx = offCtx || new OAC(1, 1, 44100);
+    }
+    return new Promise((res, rej) => {
+      const p = c.decodeAudioData(ab, res, rej);
+      if (p && p.then) p.then(res, rej);
+    });
+  }
+  function playBuf(buf, dest, loop, vol) {
+    const src = ctx.createBufferSource(); src.buffer = buf; src.loop = !!loop;
+    const g = ctx.createGain(); g.gain.value = vol == null ? 1 : vol;
+    src.connect(g); g.connect(dest);
+    src.start();
+    return src;
+  }
+  function startBgm() {
+    if (!ctx) return;
+    if (bgmSrc) { try { bgmSrc.stop(); } catch (e) {} bgmSrc = null; }
+    if (assets.bgm) bgmSrc = playBuf(assets.bgm, musicGain, true, 1);
+    else nextT = ctx.currentTime + 0.1;
+  }
+  async function fetchBuf(rel) {
+    const r = await fetch('audio/' + rel + '?v=' + ASSET_V);
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return decode(await r.arrayBuffer());
+  }
+  async function loadAssets() {
+    let man = null;
+    try {
+      const r = await fetch('audio/manifest.json?v=' + ASSET_V);
+      if (r.ok) man = await r.json();
+    } catch (e) { man = null; }
+    if (man && man.bgm) { try { assets.bgm = await fetchBuf(man.bgm); } catch (e) { assets.bgm = null; } }
+    if (man && man.sfx) {
+      for (const name of Object.keys(man.sfx)) {
+        const rel = man.sfx[name];
+        if (!rel) continue;
+        try { assets.sfx[name] = await fetchBuf(rel); } catch (e) { /* 缺文件则保留合成音 */ }
+      }
+    }
+    startBgm();
+    return { bgm: !!assets.bgm, sfx: Object.keys(assets.sfx).length };
+  }
   function setMute(m) { if (master) master.gain.value = m ? 0 : 1; }
-  return { init, sfx, setMute };
+  return {
+    init, sfx, setMute, loadAssets, startBgm, assets,
+    get bgmOn() { return !!bgmSrc; },
+    get ctxState() { return ctx ? ctx.state : 'none'; },
+    get _io() { return { ctx, master, musicGain, sfxGain }; },
+  };
 })();
 
 /* ---------- 屏幕管理 ---------- */
@@ -405,10 +465,15 @@ let accMode = 'login';
 function refreshAccountHint() {
   const n = Object.keys(DB.accounts).length;
   const e = $('#acc-hint');
-  if (e) e.textContent = n ? '本目录已有 ' + n + ' 个账号 · 输入用户名登录，未注册会自动转为注册' : '还没有账号 · 输入用户名与密码即可注册';
+  if (e) {
+    if (cloud.ok) e.textContent = cloud.ready ? ('云端已登录 · ' + cloud.username + ' · 进度自动同步') : '云端同步可用 · 输入用户名登录，未注册会自动转为注册';
+    else e.textContent = n ? ('离线模式 · 本机已有 ' + n + ' 个账号 · 输入用户名登录') : '离线模式 · 输入用户名与密码即可注册（本机保存）';
+  }
+  const cs = $('#acc-cloud-status');
+  if (cs) { cs.textContent = cloud.ok ? '云端同步已连接' : '云端不可达 · 离线本机存档'; cs.classList.toggle('off', !cloud.ok); }
   const legacy = localStorage.getItem(SAVE_KEY);
   const lg = $('#acc-legacy');
-  if (lg) lg.classList.toggle('hidden', !(legacy && !n));
+  if (lg) lg.classList.toggle('hidden', !(legacy && !n && !cloud.ok));
 }
 function setAccMode(m) {
   accMode = m;
@@ -428,6 +493,7 @@ async function accountSubmit() {
   if (!u) { accError('请输入用户名'); return; }
   if (!/^[A-Za-z0-9_\u4e00-\u9fa5]{2,16}$/.test(u)) { accError('用户名 2-16 位，仅限中英文 / 数字 / 下划线'); return; }
   if (!p) { accError('请输入密码'); return; }
+  if (cloud.ok) { await cloudAccountSubmit(u, p); return; }
   const rec = DB.accounts[u];
   if (accMode === 'login' && !rec) { setAccMode('register'); $('#acc-user').value = u; $('#acc-pass').value = ''; $('#acc-pass2').value = ''; accError('未检测到该用户名，已转为注册，请设置密码'); return; }
   if (accMode === 'register') {
@@ -452,14 +518,141 @@ async function accountSubmit() {
   } catch (e) { accError('密码不正确'); }
 }
 function enterGame() { $('#acc-pass').value = ''; $('#acc-pass2').value = ''; accClearError(); show('menu'); }
-function logout() { CUR = null; CURPW = null; dbDirty = false; setAccMode('login'); $('#acc-user').value = ''; $('#acc-pass').value = ''; show('account'); }
+function logout() { CUR = null; CURPW = null; dbDirty = false; cloudClearSession(); setAccMode('login'); $('#acc-user').value = ''; $('#acc-pass').value = ''; show('account'); }
+
+/* ---------- 云同步（Cloudflare Workers + D1） ---------- */
+const CLOUD_SESSION_KEY = 'fruity-guardians-cloud';
+const cloud = {
+  base: (typeof window !== 'undefined' && window.__FG_API) || localStorage.getItem('fg-api-base') || '/pvz-api',
+  ok: false, ready: false, username: null, token: null, pushTimer: null,
+};
+function cloudHeaders(auth) {
+  const h = { 'content-type': 'application/json' };
+  if (auth && cloud.token) h['authorization'] = 'Bearer ' + cloud.token;
+  return h;
+}
+async function cloudFetch(path, opts = {}, timeout = 6000) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeout);
+  try {
+    const r = await fetch(cloud.base + path, Object.assign({}, opts, { signal: ctrl.signal }));
+    let body = null; try { body = await r.json(); } catch (e) { /* 非 JSON */ }
+    return { status: r.status, ok: r.ok, body };
+  } finally { clearTimeout(t); }
+}
+function cloudSaveSession(username, token) {
+  cloud.username = username; cloud.token = token; cloud.ready = true;
+  try { localStorage.setItem(CLOUD_SESSION_KEY, JSON.stringify({ username, token })); } catch (e) { /* 隐私模式 */ }
+}
+function cloudClearSession() {
+  cloud.username = null; cloud.token = null; cloud.ready = false;
+  clearTimeout(cloud.pushTimer);
+  try { localStorage.removeItem(CLOUD_SESSION_KEY); } catch (e) { /* ignore */ }
+}
+function cloudReadSession() { try { return JSON.parse(localStorage.getItem(CLOUD_SESSION_KEY) || 'null'); } catch (e) { return null; } }
+async function cloudInit() {
+  try { const r = await cloudFetch('/health', { method: 'GET' }, 3500); cloud.ok = !!(r.ok && r.body && r.body.ok); }
+  catch (e) { cloud.ok = false; }
+  return cloud.ok;
+}
+async function cloudRegister(username, password, seedSave) {
+  const r = await cloudFetch('/register', { method: 'POST', headers: cloudHeaders(false), body: JSON.stringify({ username, password, save: seedSave || defaultSave() }) });
+  if (r.ok && r.body && r.body.token) { cloudSaveSession(username, r.body.token); return { ok: true, save: r.body.save }; }
+  return { ok: false, status: r.status, error: (r.body && r.body.error) || '云端注册失败' };
+}
+async function cloudLogin(username, password) {
+  const r = await cloudFetch('/login', { method: 'POST', headers: cloudHeaders(false), body: JSON.stringify({ username, password }) });
+  if (r.ok && r.body && r.body.token) { cloudSaveSession(username, r.body.token); return { ok: true, save: r.body.save }; }
+  return { ok: false, status: r.status, error: (r.body && r.body.error) || '云端登录失败' };
+}
+async function cloudPull() {
+  const r = await cloudFetch('/save', { method: 'GET', headers: cloudHeaders(true) });
+  if (r.ok && r.body && r.body.save) return r.body.save;
+  if (r.status === 401) cloudClearSession();
+  return null;
+}
+async function cloudPush() {
+  if (!cloud.ready || !cloud.token) return false;
+  const r = await cloudFetch('/save', { method: 'PUT', headers: cloudHeaders(true), body: JSON.stringify({ save: SV }) });
+  if (r.status === 401) { cloudClearSession(); return false; }
+  return r.ok;
+}
+function cloudSchedulePush() {
+  if (!cloud.ready) return;
+  clearTimeout(cloud.pushTimer);
+  cloud.pushTimer = setTimeout(() => { cloudPush().catch(() => {}); }, 1200);
+}
+function localCacheKey(u) { return SAVE_KEY + ':' + u; }
+function readLocalCache(u) { try { return JSON.parse(localStorage.getItem(localCacheKey(u)) || 'null'); } catch (e) { return null; } }
+function writeLocalCache(u) { try { localStorage.setItem(localCacheKey(u), JSON.stringify(SV)); } catch (e) { /* ignore */ } }
+// 云端为主，保留两边较高的关卡星级 / 无尽最佳与已领成就，解锁取并集，静音偏好跟随本机。
+function mergeCloudSave(cloudSave, localSave) {
+  const s = mergeSave(cloudSave || {});
+  if (localSave) {
+    const l = mergeSave(localSave);
+    s.bestEndless = Math.max(s.bestEndless || 0, l.bestEndless || 0);
+    s.claimed = Object.assign({}, l.claimed, s.claimed);
+    s.mute = l.mute;
+    const stars = Object.assign({}, l.stars);
+    Object.keys(s.stars).forEach(k => { stars[k] = Math.max(stars[k] || 0, s.stars[k] || 0); });
+    s.stars = stars;
+    s.unlocked = Array.from(new Set([].concat(l.unlocked, s.unlocked)));
+  }
+  return s;
+}
+// 一次性迁移：取进度更高的一侧为本体，合并星级 / 成就 / 无尽最佳 / 解锁。
+function migrateMerge(cloudSave, localSave) {
+  const c = mergeSave(cloudSave || {}), l = mergeSave(localSave || {});
+  const prog = x => Object.values(x.stars).reduce((a, b) => a + (b || 0), 0) + (x.stats.wins || 0) + (x.bestEndless || 0);
+  const base = prog(l) > prog(c) ? l : c;
+  base.bestEndless = Math.max(c.bestEndless || 0, l.bestEndless || 0);
+  base.claimed = Object.assign({}, c.claimed, l.claimed);
+  const stars = Object.assign({}, c.stars);
+  Object.keys(l.stars).forEach(k => { stars[k] = Math.max(stars[k] || 0, l.stars[k] || 0); });
+  base.stars = stars;
+  base.unlocked = Array.from(new Set([].concat(c.unlocked, l.unlocked)));
+  return base;
+}
+async function cloudAccountSubmit(u, p) {
+  const btn = $('#acc-submit'); const old = btn.textContent; btn.disabled = true; btn.textContent = '连接云端…';
+  try {
+    if (accMode === 'register') {
+      if (p.length < 4) { accError('密码至少 4 位'); return; }
+      if (p !== $('#acc-pass2').value) { accError('两次密码不一致'); return; }
+      let seed = defaultSave();
+      try { const lg = localStorage.getItem(SAVE_KEY); if (lg) seed = mergeSave(JSON.parse(lg)); } catch (e) { /* 无旧存档 */ }
+      const res = await cloudRegister(u, p, seed);
+      if (!res.ok) {
+        if (res.status === 409) { accError('该用户名已注册，请直接登录'); setAccMode('login'); }
+        else accError(res.error);
+        return;
+      }
+      CUR = u; CURPW = null; SV = mergeSave(res.save); writeLocalCache(u);
+      AU.sfx('unlock'); toast('注册成功，欢迎 ' + u + '！'); enterGame(); cloudSchedulePush();
+      return;
+    }
+    const res = await cloudLogin(u, p);
+    if (!res.ok) {
+      if (res.status === 404) { setAccMode('register'); $('#acc-user').value = u; $('#acc-pass').value = ''; $('#acc-pass2').value = ''; accError('未检测到该用户名，已转为注册，请设置密码'); }
+      else if (res.status === 401) accError('密码不正确');
+      else accError(res.error);
+      return;
+    }
+    let save = res.save;
+    const localRec = DB.accounts[u];
+    if (localRec) { try { save = migrateMerge(save, await decryptSave(p, localRec)); } catch (e) { /* 本地密码不一致则忽略 */ } }
+    try { const lg = localStorage.getItem(SAVE_KEY); if (lg) save = migrateMerge(save, JSON.parse(lg)); } catch (e) { /* ignore */ }
+    CUR = u; CURPW = null; SV = mergeSave(save); writeLocalCache(u);
+    AU.sfx('unlock'); toast('欢迎回来，' + u + '！'); enterGame(); cloudSchedulePush();
+  } finally { btn.disabled = false; btn.textContent = old; }
+}
 
 /* ---------- 主菜单 / 关卡 / 商店 / 成就 ---------- */
 function refreshMenu() {
   const next = LEVELS.findIndex((l, i) => !SV.stars[i]);
   $('#adventure-sub').textContent = next === -1 ? '全部通关 · 自由重温' : (LEVELS[next].night ? '黑夜 ' : '白天 ') + '关卡' + (next + 1);
   $('#endless-sub').textContent = '最佳 ' + SV.bestEndless + ' 波';
-  const mu = $('#menu-user'); if (mu) mu.textContent = CUR ? '园丁 · ' + CUR : '访客';
+  const mu = $('#menu-user'); if (mu) mu.textContent = CUR ? '园丁 · ' + CUR + (cloud.ready ? ' · 云同步' : '') : '访客';
 }
 function buildLevels() {
   const row = $('#level-row'); row.innerHTML = '';
@@ -1740,6 +1933,7 @@ const btnSaveDir = $('#btn-save-dir'); if (btnSaveDir) btnSaveDir.onclick = () =
 const btnLogout = $('#btn-logout'); if (btnLogout) btnLogout.onclick = () => { AU.sfx('click'); logout(); };
 const btnPauseLogout = $('#btn-pause-logout'); if (btnPauseLogout) btnPauseLogout.onclick = () => { AU.sfx('click'); B = null; logout(); };
 const btnPauseExport = $('#btn-pause-export'); if (btnPauseExport) btnPauseExport.onclick = () => { AU.sfx('click'); exportDB(); };
+const btnPauseSync = $('#btn-pause-sync'); if (btnPauseSync) btnPauseSync.onclick = async () => { AU.sfx('click'); if (!cloud.ready) { toast('当前为离线本机存档'); return; } btnPauseSync.disabled = true; const ok = await cloudPush().catch(() => false); btnPauseSync.disabled = false; toast(ok ? '已同步到云端' : '同步失败，请稍后再试'); };
 
 function onViewport() {
   if (screen === 'battle') fitCanvas();
@@ -1787,8 +1981,31 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
+/* ---------- 启动收尾：探测云端，有有效会话则自动登录 ---------- */
+async function finishBoot() {
+  await loadDB();
+  await cloudInit();
+  const sess = cloudReadSession();
+  if (cloud.ok && sess && sess.token) {
+    cloud.token = sess.token; cloud.username = sess.username;
+    const save = await cloudPull();
+    if (save) {
+      cloud.ready = true; CUR = sess.username; CURPW = null;
+      SV = mergeCloudSave(save, readLocalCache(sess.username)); writeLocalCache(sess.username);
+      setAccMode('login'); show('menu'); cloudSchedulePush();
+      return;
+    }
+    cloudClearSession();
+  }
+  setAccMode('login'); show('account');
+}
+
+/* ---------- QA 钩子 ---------- */
+window.__FG = { get B() { return B; }, get SV() { return SV; }, get CUR() { return CUR; }, update, render, startBattle, show, AU, cloud, cloudInit, cloudPush, cloudPull, cloudRegister, cloudLogin, accountSubmit, persist, refreshAccountHint, finishBoot };
+
 /* ---------- 启动 ---------- */
 muteIcon(); fsIcon();
+AU.loadAssets();
 $$('canvas[data-icon]').forEach(c => ART.icon(c, c.dataset.icon));
 (() => { const c = $('#sun-icon').getContext('2d'); c.save(); c.translate(28, 28); ART.sun(c, 0.8, 17); c.restore(); })();
 let prog = 0;
@@ -1799,7 +2016,7 @@ const loadTimer = setInterval(() => {
   $('#load-tip').textContent = prog < 40 ? '正在加载…' : prog < 80 ? '果灵们正在排队入场…' : '僵尸还在化妆…';
   if (prog >= 100) {
     clearInterval(loadTimer);
-    setTimeout(() => { loadDB().then(() => { setAccMode('login'); show('account'); }); }, 350);
+    setTimeout(() => { finishBoot(); }, 350);
   }
 }, 120);
 requestAnimationFrame(loop);

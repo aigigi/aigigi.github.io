@@ -6,7 +6,7 @@
 <title>果灵守卫 · Fruity Guardians</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=0.0.5">
+<link rel="stylesheet" href="style.css?v=0.0.6">
 </head>
 <body>
 <div id="app">
@@ -19,7 +19,7 @@
       <div class="load-cloud c3"></div>
       <canvas id="load-cast" width="900" height="300"></canvas>
       <h1 class="game-logo">果灵守卫</h1>
-      <p class="game-sub">FRUITY GUARDIANS · 可爱车道塔防 · v0.0.5</p>
+      <p class="game-sub">FRUITY GUARDIANS · 可爱车道塔防 · v0.0.6</p>
       <div class="load-bar"><div id="load-fill"></div><div class="load-flower"></div></div>
       <p id="load-tip">正在加载…</p>
     </div>
@@ -44,6 +44,7 @@
         <h2 id="acc-title" class="acc-title">欢迎回来</h2>
         <p id="acc-sub" class="acc-sub">登录以加载你的游戏进度</p>
         <p id="acc-hint" class="acc-hint"></p>
+        <p id="acc-cloud-status" class="acc-cloud-status"></p>
         <p id="acc-legacy" class="acc-legacy hidden">检测到本机旧存档，注册后会自动继承进度。</p>
         <form id="acc-form" class="acc-form" autocomplete="off">
           <label class="acc-field">
@@ -183,6 +184,7 @@
           <button class="candy-btn teal" id="btn-restart-pause">重新开始</button>
           <button class="candy-btn cream" id="btn-quit-pause">退出关卡</button>
           <div class="pause-data">
+            <button class="mini-btn" id="btn-pause-sync" type="button">立即同步</button>
             <button class="mini-btn" id="btn-pause-export" type="button">导出存档</button>
             <button class="mini-btn" id="btn-pause-logout" type="button">退出登录</button>
           </div>
@@ -239,7 +241,7 @@
 
   <div id="toast" class="hidden"></div>
 </div>
-<script src="art.js?v=0.0.5"></script>
-<script src="game.js?v=0.0.5"></script>
+<script src="art.js?v=0.0.6"></script>
+<script src="game.js?v=0.0.6"></script>
 </body>
 </html>

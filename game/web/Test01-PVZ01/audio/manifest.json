@@ -1,0 +1,32 @@
+{
+  "bgm": null,
+  "sfx": {
+    "click": null,
+    "place": null,
+    "shoot": null,
+    "hit": null,
+    "chomp": null,
+    "sun": null,
+    "coin": null,
+    "boom": null,
+    "mower": null,
+    "star": null,
+    "error": null,
+    "unlock": null,
+    "win": null,
+    "lose": null,
+    "zap": null,
+    "gulp": null,
+    "smash": null,
+    "vault": null,
+    "rage": null,
+    "throw": null,
+    "splat": null,
+    "ignite": null,
+    "magnet": null,
+    "boing": null,
+    "disco": null,
+    "ball": null,
+    "yeti": null
+  }
+}
