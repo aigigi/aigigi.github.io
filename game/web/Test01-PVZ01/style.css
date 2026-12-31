@@ -157,6 +157,16 @@ canvas{display:block}
   -webkit-text-stroke:7px var(--ink);paint-order:stroke fill;
   text-shadow:0 5px 0 #00000030;
 }
+.menu-ver{
+  display:inline-block;vertical-align:middle;position:relative;top:-.35em;
+  margin-left:.2em;
+  font-size:max(11px, .3em);line-height:1.15;letter-spacing:0;
+  -webkit-text-stroke:0;color:var(--ink);
+  background:linear-gradient(#ffe27a,#ffd23e);
+  border:3px solid var(--ink);border-radius:999px;
+  padding:.28em .6em;text-shadow:none;
+  box-shadow:0 3px 0 var(--ink);
+}
 .sign-stack{
   position:absolute;right:10%;top:16vh;width:min(430px,44vw);
   display:flex;flex-direction:column;gap:26px;
