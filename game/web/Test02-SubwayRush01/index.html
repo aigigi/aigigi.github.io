@@ -6,7 +6,7 @@
 <title>地铁抢座大作战 · Subway Seat Rush</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=ZCOOL+KuaiLe&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="style.css?v=0.0.13">
+<link rel="stylesheet" href="style.css?v=0.0.13-b2">
 </head>
 <body>
 <div id="app">
@@ -162,7 +162,7 @@
             <span class="scan-label">扫描 <b>S</b></span>
             <span class="energy-pips" id="energy-pips"></span>
           </button>
-          <button class="candy-btn teal open-btn hidden" id="btn-open"><span class="open-full">提前开门！</span><span class="open-short">开门!</span></button>
+          <button class="candy-btn teal open-btn hidden" id="btn-open"><span class="open-full">开始抢座！</span><span class="open-short">抢座!</span></button>
         </div>
         <div class="hud-mid">
           <div class="level-tag" id="battle-tag">1号线·八通线</div>
@@ -224,10 +224,10 @@
     <div class="panel help-panel">
       <h2>怎么玩</h2>
       <ul class="help-list">
-        <li><b>核心循环</b>：列车进站 → 扫描情报 → 标记预测 → 开门冲刺 → 抢座对抗 → 结算出发。每站都要重新抢座！</li>
+        <li><b>核心循环</b>：列车进站 → 扫描情报 → 点击选座 → 超大倒计时 → 开门冲刺 → 抢座对抗 → 结算出发。座位随时可点，选好就开始倒计时！</li>
         <li><b>扫描（S）</b>：消耗 1 格能量，给每个座位打上情报光环。<span class="hg">绿色</span> = 空座或乘客即将下车；<span class="hr">红色</span> = 乘客不下车；<span class="hy">黄色</span> = 情报模糊；<span class="hgold">金色</span> = 黄金座位。情报不一定准，升级扫描仪更可靠！</li>
         <li><b>预测目标</b>：扫描阶段点击有人的座位标记预测。那位乘客真的下车了 +100 分，没下车 −30 分。观察小动作：东张西望、坐立不安的乘客多半要下车。</li>
-        <li><b>开门冲刺</b>：车门一开，点击空座位（或按 1-8）冲过去。先到先坐！「提前开门」按钮可以跳过剩余扫描时间。</li>
+        <li><b>选座倒计时</b>：扫描后点击座位（或按 1-8）选定目标，屏幕中央立刻开始 5→1 超大倒计时，倒计时结束车门打开冲刺抢座。倒计时期间仍可换座；「开始抢座」按钮可立即开始倒计时。</li>
         <li><b>抢座对抗</b>：和别人盯上同一个座位就会进入对抗——疯狂点「抢！」按钮（或空格 / 点画面）。外圈金环收缩到与内圈重合时点击 = <b>完美 ×2</b>！进度先满或倒计时结束领先者获胜。</li>
         <li><b>对手实力</b>：普通乘客 20 · 学生党 25 · 买菜奶奶 30 · 上班族 40 · 健身达人 80 · 老练通勤者 90 · 大力士 150 · 抢座大师 200。力量越强，对抗进度涨得越快。</li>
         <li><b>座位价值</b>：普通座 18 金币 · 靠窗座 24 · 爱心座 26 · <span class="hgold">黄金座 60</span>（+300 分）。奶奶们特别爱抢爱心座，大师只盯黄金座。</li>
@@ -242,7 +242,7 @@
 
   <div id="toast" class="hidden"></div>
 </div>
-<script src="art.js?v=0.0.13"></script>
-<script src="game.js?v=0.0.13"></script>
+<script src="art.js?v=0.0.13-b2"></script>
+<script src="game.js?v=0.0.13-b2"></script>
 </body>
 </html>

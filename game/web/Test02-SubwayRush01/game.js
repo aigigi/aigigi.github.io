@@ -294,7 +294,7 @@ const AU = (() => {
     }
   }
   // ---- 作者侧音频资产：audio/manifest.json 声明的文件 → 背景音乐 / 音效 ----
-  const ASSET_V = '0.0.13';
+  const ASSET_V = '0.0.13-b2';
   const assets = { bgm: null, sfx: {} };
   let bgmSrc = null, offCtx = null;
   function decode(ab) {
@@ -774,24 +774,32 @@ const SLOTS = (() => {
     x, y, pose, scale, rot, view: view(), flip: R() < 0.5, sideDir: R() < 0.5 ? -1 : 1,
     anchorY: pose === 'hang' ? -140 : pose === 'spread' ? -76 : 0,
   });
-  // 1) 地板站立（最优先）：过道密排
+  // 地板站立：过道密排（先收集，稍后与吊挂交错排布）
+  const floor = [];
   for (let row = 0; row < 6; row++) {
     const y = 640 + row * 14;
-    for (let x = 216; x <= 1064; x += 24) add(x + (R() * 8 - 4), y + (R() * 4 - 2), 'stand', 0.82, R() * 0.3 - 0.15);
+    for (let x = 216; x <= 1064; x += 24) floor.push([x + (R() * 8 - 4), y + (R() * 4 - 2), 0.82, R() * 0.3 - 0.15]);
   }
-  // 2) 中段叠站（座位上方空间）：人挤人叠起来
+  // 吊环 + 横杆吊挂（合并后按 x 排序，低拥挤度起就有人吊在横杆/吊环上）
+  const hangs = [];
+  for (let i = 1; i < 8; i++) {
+    const sx = 150 + i * 122;
+    hangs.push([sx, 186, 0.72, R() * 0.3 - 0.15]);
+    hangs.push([sx + 26, 190, 0.66, R() * 0.4 - 0.2]);
+  }
+  for (let x = 60; x <= 1220; x += 26) hangs.push([x, 128, 0.7, R() * 0.3 - 0.15]);
+  hangs.sort((a, b) => a[0] - b[0]);
+  // 交错：每 2 个地板站立配 1 个吊挂，确保横杆/吊环从很早就有人挂着（不再只在满员核心站才出现）
+  let fi = 0, hi = 0;
+  while (fi < floor.length || hi < hangs.length) {
+    for (let k = 0; k < 2 && fi < floor.length; k++) { const f = floor[fi++]; add(f[0], f[1], 'stand', f[2], f[3]); }
+    if (hi < hangs.length) { const h = hangs[hi++]; add(h[0], h[1], 'hang', h[2], h[3]); }
+  }
+  // 中段叠站（座位上方空间）：人挤人叠起来
   for (let row = 0; row < 2; row++) {
     const y = 352 + row * 40;
     for (let x = 224; x <= 1056; x += 26) add(x + (R() * 8 - 4), y, 'stand', 0.7, R() * 0.4 - 0.2);
   }
-  // 3) 吊环：手拉吊环挂着
-  for (let i = 1; i < 8; i++) {
-    const sx = 150 + i * 122;
-    add(sx, 186, 'hang', 0.72, R() * 0.3 - 0.15);
-    add(sx + 26, 190, 'hang', 0.66, R() * 0.4 - 0.2);
-  }
-  // 4) 横杆：手拉横杆挂一排
-  for (let x = 60; x <= 1220; x += 26) add(x, 128, 'hang', 0.7, R() * 0.3 - 0.15);
   // 5) 车窗：贴在玻璃上（正脸贴窗 / 倒挂 / 侧身）
   for (const [wx, ww] of [[252, 368], [660, 368]]) {
     for (let row = 0; row < 5; row++) {
@@ -924,7 +932,7 @@ function startStation(first) {
   }
   // 玩家留在上一站的位置（让座/抢座失败后就地站着），不瞬移回门口
   if (first) { B.player.x = 176; B.player.dir = 1; }
-  B.player.state = 'stand';
+  B.player.state = 'stand'; B.player.y = AISLE_Y;
   B.player.celebrate = null;
   B.player.x = clamp(B.player.x, 200, 1080);
   B.target = null; B.pred = null; B.contest = null; B.duels = []; B.wonThisStation = false;
@@ -1031,13 +1039,22 @@ function updateCelebrate(dt) {
   if (cel.t >= cel.dur) B.player.celebrate = null;
 }
 
+const scanWindow = () => B.mode === 'endless' ? LINES[Math.min(LINES.length - 1, Math.floor(B.station / 2))].window : B.line.window;
+// 选座随时可点；选定座位后进入超大倒计时，倒计时结束才开门抢座
+function startCountdown() {
+  if (!B || B.over || B.phase === 'countdown') return;
+  if (B.voiceStep < 1) { VOICE.announce(B.stationName, nextStationInfo().terminal); B.voiceStep = 1; }
+  B.seats.forEach(s => { if (s.occ && s.occ.alight) s.occ.fidget = true; });
+  B.phase = 'countdown'; B.phaseT = 0;
+  AU.sfx('click');
+  updateHUD();
+}
 function doScan() {
   if (!B || B.over || B.paused) return;
-  if (B.phase === 'countdown') { toast('还没开始哦！'); return; }
-  if (!['scan', 'doors', 'rush'].includes(B.phase) || B.contest) { AU.sfx('error'); return; }
+  if (!['scan', 'countdown', 'doors', 'rush'].includes(B.phase) || B.contest) { AU.sfx('error'); return; }
   if (B.energy <= 0) { AU.sfx('error'); toast('扫描能量用完了，去商店升级电池吧'); return; }
   B.energy--;
-  B.scanAnim = { t: 0, dur: 0.85, extra: B.phase === 'scan' ? 0 : 0.08 };
+  B.scanAnim = { t: 0, dur: 0.85, extra: (B.phase === 'scan' || B.phase === 'countdown') ? 0 : 0.08 };
   AU.sfx('scan');
   updateHUD();
 }
@@ -1056,9 +1073,8 @@ function revealScan(extra) {
 }
 function markSeat(i) {
   if (!B || B.over || B.paused) return;
-  if (B.phase === 'countdown') { toast('还没开始哦！'); AU.sfx('error'); return; }
   const s = B.seats[i];
-  if (B.phase === 'scan') {
+  if (B.phase === 'arrive' || B.phase === 'scan' || B.phase === 'countdown') {
     B.target = i;
     if (s.occ) {
       B.pred = { idx: i, hadOcc: true };
@@ -1068,11 +1084,12 @@ function markSeat(i) {
       addText(s.x, SEAT_Y - 170, '目标座位', '#7ce8d4');
     }
     AU.sfx('click');
+    if (B.phase !== 'countdown') startCountdown();
   } else if (B.phase === 'doors' || B.phase === 'rush') {
     if (B.contest) return;
     if (s.occ && !(B.player.seatIdx === i)) { AU.sfx('error'); toast('这个座位有人啦'); return; }
     B.target = i;
-    if (B.player.state === 'stand' || B.player.state === 'sad') { B.player.state = 'run'; B.player.dir = s.x > B.player.x ? 1 : -1; }
+    if (B.player.state === 'stand' || B.player.state === 'sad') { B.player.state = 'run'; B.player.dir = s.x > B.player.x ? 1 : -1; B.player.y = AISLE_Y; }
     AU.sfx('click');
   }
 }
@@ -1147,12 +1164,12 @@ function startContest(seatIdx, npc, headStartWho) {
     time: 6.5, ringT: 0, combo: 0, taps: 0, perfects: 0,
     rate: (8 + npc.str * 0.13) * B.line.mul,
   };
-  B.player.state = 'push'; B.player.x = s.x - 40; B.player.dir = 1;
-  npc.state = 'push'; npc.x = s.x + 40; npc.dir = -1; npc.arrived = true;
+  B.player.state = 'push'; B.player.x = s.x - 34; B.player.y = SEAT_Y - 30; B.player.dir = 1;
+  npc.state = 'push'; npc.x = s.x + 34; npc.y = SEAT_Y - 30; npc.dir = -1; npc.arrived = true;
   B.phase = 'contest'; B.phaseT = 0;
   AU.sfx('contest');
   banner('抢座对抗！');
-  addText(s.x, SEAT_Y - 180, 'VS ' + NPCS[npc.type].name, '#ff8a5c');
+  addText(s.x, SEAT_Y - 300, 'VS ' + NPCS[npc.type].name, '#ff8a5c');
   $('#tap-btn').classList.remove('hidden');
   updateHUD();
 }
@@ -1163,12 +1180,12 @@ function doTap() {
   const perfect = Math.abs(scale - 1) <= perfectWin();
   ct.taps++; ct.combo++;
   let gain = tapPower();
-  if (perfect) { gain *= 2; ct.perfects++; B.perfects++; B.score += 10; addText(B.player.x, AISLE_Y - 150, '完美 ×2！', '#ffd23e'); AU.sfx('perfect'); }
+  if (perfect) { gain *= 2; ct.perfects++; B.perfects++; B.score += 10; addText(B.player.x, (B.player.y || AISLE_Y) - 150, '完美 ×2！', '#ffd23e'); AU.sfx('perfect'); }
   else AU.sfx('tap');
   ct.pProg = Math.min(100, ct.pProg + gain);
   const btn = $('#tap-btn');
   btn.classList.remove('pulse'); void btn.offsetWidth; btn.classList.add('pulse');
-  addParts(B.player.x + 20, AISLE_Y - 70, perfect ? 6 : 2, perfect ? '#ffd23e' : '#ff8a5c', 120, perfect ? 'star' : 'circle');
+  addParts(B.player.x + 20, (B.player.y || AISLE_Y) - 70, perfect ? 6 : 2, perfect ? '#ffd23e' : '#ff8a5c', 120, perfect ? 'star' : 'circle');
   if (ct.pProg >= 100) endContest(true);
 }
 function endContest(playerWin) {
@@ -1190,7 +1207,7 @@ function endContest(playerWin) {
     addParts(s.x, SIT_Y - 60, 18, '#ffd23e', 240, 'star');
     AU.sfx('winseat');
   } else {
-    B.player.state = 'sad'; B.player.x = s.x - 70; B.player.dir = 1;
+    B.player.state = 'sad'; B.player.x = s.x - 70; B.player.y = AISLE_Y; B.player.dir = 1;
     npc.state = 'sit'; npc.seatIdx = ct.seatIdx;
     s.occ = { type: npc.type, seed: npc.seed, look: npc.look };
     B.contestLost++;
@@ -1253,7 +1270,7 @@ function claimStandSpot(n, immediate) {
 function goStand(n) { claimStandSpot(n, false); n.state = 'board'; n.target = null; }
 function startDuel(idx, arr) {
   const s = B.seats[idx];
-  arr.forEach((n, k) => { n.state = 'push'; n.arrived = true; n.x = s.x + (k - (arr.length - 1) / 2) * 36; n.dir = n.x <= s.x ? 1 : -1; n.y = AISLE_Y; });
+  arr.forEach((n, k) => { n.state = 'push'; n.arrived = true; n.x = s.x + (k - (arr.length - 1) / 2) * 36; n.dir = n.x <= s.x ? 1 : -1; n.y = SEAT_Y - 30; });
   B.duels.push({ seatIdx: idx, npcs: arr.slice(), t: 0, dur: 0.5 + Math.random() * 0.35 });
   AU.sfx('contest');
 }
@@ -1341,26 +1358,21 @@ function update(dt) {
   switch (B.phase) {
     case 'arrive':
       if (B.phaseT >= ARRIVE_T) {
-        B.phase = 'countdown'; B.phaseT = 0;
-        B.seats.forEach(s => { if (s.occ && s.occ.alight) s.occ.fidget = true; });
-        // 第一段：到站播报（车停稳后）
-        VOICE.announce(B.stationName, nextStationInfo().terminal);
-        B.voiceStep = 1; B.voiceClock = 0;
-        updateHUD();
-      }
-      break;
-    case 'countdown':
-      if (B.phaseT >= COUNTDOWN_T) {
         B.phase = 'scan'; B.phaseT = 0;
-        // 倒计时结束才报下一站，随后选座可操作
-        const nx = nextStationInfo();
-        VOICE.preview(nx.next, nx.terminal);
-        B.voiceStep = 2;
+        if (B.voiceStep < 1) { VOICE.announce(B.stationName, nextStationInfo().terminal); B.voiceStep = 1; }
         updateHUD();
       }
       break;
     case 'scan':
-      if (B.phaseT >= (B.mode === 'endless' ? LINES[Math.min(LINES.length - 1, Math.floor(B.station / 2))].window : line.window)) openDoors();
+      // 选座随时可点（点座即触发倒计时）；超时未选也自动进入倒计时，避免卡住
+      if (B.phaseT >= scanWindow()) startCountdown();
+      break;
+    case 'countdown':
+      if (B.phaseT >= COUNTDOWN_T) {
+        openDoors();
+        // 倒计时结束后才报下一站
+        if (B.voiceStep < 2) { const nx = nextStationInfo(); VOICE.preview(nx.next, nx.terminal); B.voiceStep = 2; }
+      }
       break;
     case 'doors':
       if (B.phaseT >= 1.0) { B.phase = 'rush'; B.phaseT = 0; updateHUD(); }
@@ -1398,6 +1410,7 @@ function updateRush(dt) {
   // 玩家移动
   const pl = B.player;
   if (pl.state === 'run' && B.target != null) {
+    pl.y = AISLE_Y;
     const tx = B.seats[B.target].x;
     const d = tx - pl.x;
     pl.dir = d > 0 ? 1 : -1;
@@ -1405,7 +1418,7 @@ function updateRush(dt) {
     if (Math.abs(d) <= step + 4) {
       pl.x = tx;
       const s = B.seats[B.target];
-      if (ct && ct.seatIdx === B.target) { pl.state = 'push'; pl.x = tx - 40; pl.dir = 1; }
+      if (ct && ct.seatIdx === B.target) { pl.state = 'push'; pl.x = tx - 34; pl.y = SEAT_Y - 30; pl.dir = 1; }
       else if (!s.occ) {
         const rival = B.npcs.find(n => n.target === B.target && (n.state === 'run' || n.state === 'push'));
         if (rival) {
@@ -1425,6 +1438,7 @@ function updateRush(dt) {
   // NPC 移动与抢座（多人争同一座则互抢）
   B.npcs.forEach(n => {
     if (n.state !== 'run') return;
+    n.y = AISLE_Y;
     const tx = B.seats[n.target].x;
     const d = tx - n.x;
     n.dir = d > 0 ? 1 : -1;
@@ -1435,7 +1449,7 @@ function updateRush(dt) {
     if (s.occ) { retarget(n); return; }
     if (ct && ct.seatIdx === n.target) { retarget(n); return; }
     const duel = B.duels.find(x => x.seatIdx === n.target);
-    if (duel) { duel.npcs.push(n); n.state = 'push'; n.x = tx + (duel.npcs.length - 2) * 32; n.dir = -1; return; }
+    if (duel) { duel.npcs.push(n); n.state = 'push'; n.x = tx + (duel.npcs.length - 2) * 32; n.y = SEAT_Y - 30; n.dir = -1; return; }
     if (B.target === n.target && (pl.state === 'run' || pl.state === 'push' || pl.state === 'stand')) { startContest(n.target, n, 'n'); return; }
     const rivals = B.npcs.filter(m => m !== n && m.target === n.target && (m.state === 'run' || m.state === 'push'));
     if (rivals.length) startDuel(n.target, [n].concat(rivals.filter(m => m.arrived)));
@@ -1537,8 +1551,9 @@ function endBattle(win) {
 
 /* ---------- HUD ---------- */
 const HINTS = {
-  arrive: '列车进站中…',
-  scan: '按 S 或点「扫描」查看座位情报，点击座位标记预测目标（预测下车成功 +100）',
+  arrive: '列车进站中…随时点击座位选定目标',
+  scan: '点击座位选座（选好后倒计时开始抢座）；按 S 扫描情报，预测下车成功 +100',
+  countdown: '准备抢座！倒计时结束开门冲刺，期间仍可点击换座',
   doors: '车门开了！看准空座，点击它冲过去！',
   rush: '点击空座位冲过去抢！有人争就拼命点「抢！」',
   contest: '疯狂点击「抢！」按钮（或空格），金圈对齐时点击 = 完美 ×2！',
@@ -1571,8 +1586,11 @@ function personSprite(n) {
   if (s) return s;
   const pose = n.pose || 'stand', sc = n.scale || 1, psc = n.psc || 1, rot = n.rot || 0;
   const bb = pose === 'spread' ? [-62, -132, 62, 42] : pose === 'hang' ? [-48, -146, 48, 6] : [-48, -138, 48, 6];
+  // 烘焙画布必须计入 anchorY 位移（吊挂/贴窗把人体下移），否则身体落在画布外被裁掉只剩手/头
+  const ash = -(n.anchorY || 0);
+  const by1 = bb[1] + ash, by3 = bb[3] + ash;
   const k = sc * psc, cos = Math.cos(rot), sin = Math.sin(rot);
-  const pts = [[bb[0], bb[1]], [bb[2], bb[1]], [bb[0], bb[3]], [bb[2], bb[3]]].map(([x, y]) => {
+  const pts = [[bb[0], by1], [bb[2], by1], [bb[0], by3], [bb[2], by3]].map(([x, y]) => {
     const X = x * k, Y = y * k; return [X * cos - Y * sin, X * sin + Y * cos];
   });
   const minX = Math.min(...pts.map(p => p[0])), maxX = Math.max(...pts.map(p => p[0]));
@@ -1692,31 +1710,26 @@ function render() {
       ART.person(cx, n.type, B.t + n.seed, { pose, dir: n.dir, seed: n.seed, look: n.look, strap: false });
       cx.restore();
     }
-    if (B.contest && B.contest.npc === n) {
-      cx.font = 'bold 15px "ZCOOL KuaiLe","Microsoft YaHei",sans-serif';
-      cx.textAlign = 'center'; cx.lineWidth = 4; cx.strokeStyle = ART.INK;
-      cx.strokeText(NPCS[n.type].name, n.x, ny - 168);
-      cx.fillStyle = '#fff'; cx.fillText(NPCS[n.type].name, n.x, ny - 168);
-    }
   });
   // 玩家
   const pl = B.player;
   if (pl.state !== 'sit') {
-    cx.save(); cx.translate(pl.x, AISLE_Y);
+    const py = pl.y || AISLE_Y;
+    cx.save(); cx.translate(pl.x, py);
     ART.person(cx, 'player', B.t + pl.seed, { pose: pl.state === 'stand' ? 'stand' : pl.state, dir: pl.dir, flip: pl.dir < 0 && pl.state === 'run', seed: pl.seed, expr: pl.expr });
     cx.restore();
     cx.font = 'bold 16px "ZCOOL KuaiLe","Microsoft YaHei",sans-serif';
     cx.textAlign = 'center'; cx.lineWidth = 4; cx.strokeStyle = ART.INK;
-    cx.strokeText('你', pl.x, AISLE_Y - 142);
-    cx.fillStyle = '#ffd23e'; cx.fillText('你', pl.x, AISLE_Y - 142);
+    cx.strokeText('你', pl.x, py - 142);
+    cx.fillStyle = '#ffd23e'; cx.fillText('你', pl.x, py - 142);
   } else if (pl.seatIdx != null) {
-    // 抢到座位：先跳 5 秒庆祝舞（随机 10 种），再坐下；头顶大号「你」闪烁摇晃，一眼看出抢到了
+    // 抢到座位：立即坐下，在座位上坐着庆祝（随机 10 种坐姿庆祝动作）5 秒；头顶大号「你」闪烁摇晃
     const s = B.seats[pl.seatIdx];
     if (pl.celebrate) {
-      cx.save(); cx.translate(s.x, AISLE_Y);
-      ART.person(cx, 'player', B.t + pl.seed, { pose: 'dance', dance: pl.celebrate.dance, seed: pl.seed, expr: pl.expr });
+      cx.save(); cx.translate(s.x, SIT_Y);
+      ART.person(cx, 'player', B.t + pl.seed, { pose: 'dance', dance: pl.celebrate.dance, seated: true, seed: pl.seed, expr: pl.expr });
       cx.restore();
-      drawYouLabel(s.x, AISLE_Y - 158);
+      drawYouLabel(s.x, SIT_Y - 225);
     } else {
       cx.save(); cx.translate(s.x, SIT_Y);
       ART.person(cx, 'player', B.t + pl.seed, { pose: 'sit', seed: pl.seed, expr: pl.expr });
@@ -1784,7 +1797,7 @@ function render() {
   });
   cx.globalAlpha = 1;
   cx.restore();
-  // 开局倒计时：屏幕中央超大 5→1，倒计时期间选座锁定（点座提示「还没开始哦！」）
+  // 选座后倒计时：屏幕中央超大 5→1「准备抢座」，倒计时期间仍可点座换目标，结束才开门
   if (B.phase === 'countdown') {
     const n = Math.max(1, Math.ceil(COUNTDOWN_T - B.phaseT));
     const into = 1 - ((COUNTDOWN_T - B.phaseT) % 1);
@@ -1822,7 +1835,7 @@ cv.addEventListener('pointerdown', e => {
 });
 cv.addEventListener('contextmenu', e => e.preventDefault());
 $('#btn-scan').onclick = () => { AU.init(); doScan(); };
-$('#btn-open').onclick = () => { AU.init(); if (B && B.phase === 'scan') { AU.sfx('click'); openDoors(); } };
+$('#btn-open').onclick = () => { AU.init(); if (B && B.phase === 'scan') { AU.sfx('click'); startCountdown(); } };
 $('#tap-btn').addEventListener('pointerdown', e => { e.preventDefault(); AU.init(); doTap(); });
 $('#btn-speed').onclick = () => { B.speed = B.speed === 1 ? 2 : 1; $('#btn-speed').textContent = B.speed + '×'; AU.sfx('click'); };
 $('#btn-pause').onclick = () => { B.paused = true; $('#overlay-pause').classList.remove('hidden'); AU.sfx('click'); };

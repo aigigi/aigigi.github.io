@@ -451,6 +451,7 @@ const ART = (() => {
     const hang = pose === 'hang';
     const spread = pose === 'spread';
     const dance = pose === 'dance';
+    const seated = sit || (dance && o.seated);
     const dv = o.dance || 0;
     const dp = t * 7 + seed;
     const dsw = Math.sin(dp), dsw2 = Math.sin(dp * 2), dabs = Math.abs(Math.sin(dp * 0.5));
@@ -467,6 +468,7 @@ const ART = (() => {
       else if (dv === 9) rot = dsw * 0.12;
       else if (dv === 0) sx = dsw * 8;
       else if (dv === 6) sx = Math.sin(dp * 3) * 4;
+      if (seated) by *= 0.35;
       c.translate(sx, -bob - fidget + by);
       c.rotate(rot);
       if (scx !== 1) c.scale(Math.max(0.15, Math.abs(scx)) * (scx < 0 ? -1 : 1), 1);
@@ -477,12 +479,12 @@ const ART = (() => {
       else if (sad) c.rotate(-0.04);
     }
     const hipY = -34;
-    const bodyY = sit ? -72 : -76;
-    const bodyH = sit ? 40 : 46;
-    const headY = sit ? -88 : -100;
+    const bodyY = seated ? -72 : -76;
+    const bodyH = seated ? 40 : 46;
+    const headY = seated ? -88 : -100;
     const ax = half - 6;
     // 腿
-    if (sit) {
+    if (seated) {
       line(c, [[-9, hipY], [-12, -16], [-12, -2]], legW, pants);
       line(c, [[9, hipY], [12, -16], [12, -2]], legW, pants);
       ell(c, -13, -1, 9, 4.5, shoe, 3);
