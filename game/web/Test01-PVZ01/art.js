@@ -223,8 +223,11 @@ const ART = (() => {
         break;
       }
       case 'chili': {
-        const pulse = 1 + (o.fuse || 0) * 0.18 * Math.sin(t * 22);
-        c.save(); c.scale(pulse, pulse); c.translate(0, bob * 0.4);
+        const ch = o.fuse || 0;
+        const grow = 1 + 0.45 * Math.min(1, ch / 0.18);
+        const shake = ch > 0.15 ? (ch - 0.15) / 0.85 : 0;
+        const jx = Math.sin(t * 55) * 4 * shake, jy = Math.cos(t * 47) * 3 * shake;
+        c.save(); c.scale(grow, grow); c.translate(jx, bob * 0.4 + jy);
         c.beginPath();
         c.moveTo(0, -70);
         c.quadraticCurveTo(30, -62, 26, -30);
@@ -235,7 +238,7 @@ const ART = (() => {
         c.fillStyle = P.chili.body; c.fill(); c.lineWidth = 4.5; c.strokeStyle = INK; c.stroke();
         rr(c, -6, -82, 12, 14, 5); c.fillStyle = P.chili.stem; c.fill(); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke();
         face(c, 0, -38, 0.85, { ex: 10, er: 5.5, brow: true, mouth: 'angry' });
-        if (o.fuse) star(c, 0, -88, 8 + Math.sin(t * 30) * 3, '#ffd23e', t * 6);
+        if (ch) { c.globalAlpha *= 0.25 + ch * 0.3; circ(c, 0, -40, 40 + ch * 26, '#ff8a5c', 0); c.globalAlpha /= 0.25 + ch * 0.3; star(c, 0, -88, 8 + ch * 9 + Math.sin(t * 30) * 3, '#ffd23e', t * 6); }
         c.restore();
         break;
       }
@@ -254,7 +257,17 @@ const ART = (() => {
       }
       case 'chomper': {
         stem(c, 52);
-        c.save(); c.translate(act * 12, -46 + bob);
+        const lunge = o.lunge || 0;
+        const ldx = (o.lungeDx || 0) * lunge;
+        if (ldx > 2) {
+          const hy = -46 + bob - ldx * 0.05;
+          c.save(); c.lineCap = 'round';
+          c.beginPath(); c.moveTo(0, -18); c.quadraticCurveTo(ldx * 0.5, -32, ldx, hy);
+          c.lineWidth = 13; c.strokeStyle = INK; c.stroke();
+          c.lineWidth = 8; c.strokeStyle = P.chomper.body; c.stroke();
+          c.restore();
+        }
+        c.save(); c.translate(act * 12 + ldx, -46 + bob - ldx * 0.05);
         const chew = o.chew || 0;
         const open = chew > 0 ? 0.1 + Math.abs(Math.sin(t * 9)) * 0.05 : 0.34 + Math.sin(t * 2.2) * 0.1 + act * 0.45;
         circ(c, 0, 0, 30, P.chomper.body, 4.5);
@@ -829,10 +842,21 @@ const ART = (() => {
     const sc = type === 'zomboss' ? 2.2 : type === 'zomboni' ? 1.3 : type === 'king' ? 1.55 : type === 'garg' ? 1.95 : type === 'imp' ? 0.62 : type === 'yeti' ? 1.25 : type === 'catapult' ? 1.1 : type === 'dancer' ? 1.05 : type === 'football' ? 1.05 : 1;
     const jump = o.jump || 0;
     c.save();
+    if (o.burnt) c.filter = 'grayscale(1) brightness(0.4)';
     c.scale(sc, sc);
     if (o.flee) c.scale(-1, 1);
     c.lineJoin = 'round'; c.lineCap = 'round';
-    if (o.dying) { c.rotate(o.dying * 1.4); c.globalAlpha *= 1 - o.dying; }
+    if (o.dying) {
+      if (o.burnt) {
+        const d = o.dying;
+        const cr = Math.max(0, Math.min(1, (d - 0.3) / 0.4));
+        const fade = Math.max(0, Math.min(1, (d - 0.7) / 0.3));
+        c.globalAlpha *= 1 - fade;
+        c.rotate(Math.sin(t * 40) * 0.04 * (1 - cr));
+        c.translate(0, cr * 26);
+        c.scale(1 + cr * 0.25, 1 - cr * 0.8);
+      } else { c.rotate(o.dying * 1.4); c.globalAlpha *= 1 - o.dying; }
+    }
     c.translate(0, -bob - jump);
     if (type === 'balloon' || type === 'bungee' || type === 'digger' || type === 'zomboni' || type === 'zomboss') {
       if (type === 'balloon') drawBalloon(c, t, o);
@@ -847,8 +871,9 @@ const ART = (() => {
       c.restore();
       return;
     }
-    const lean = o.eat ? 0.14 + Math.sin(t * 14) * 0.05 : (type === 'vault' && o.vault !== 'done' ? 0.16 : 0.05);
+    const lean = o.eat ? 0.14 + Math.sin(t * (type === 'king' ? 28 : 14)) * 0.05 : (type === 'vault' && o.vault !== 'done' ? 0.16 : 0.05);
     c.rotate(-lean * 0.4);
+    if (type === 'garg') { const gsw = o.smash || 0, gwd = o.wind || 0; c.rotate(-gsw * 0.25 + gwd * 0.08); c.translate(0, gsw * 8); }
     const bodyCol = type === 'king' ? P.zking.robe : type === 'garg' ? P.zgarg.body : type === 'imp' ? P.zimp.body : type === 'dancer' ? P.zdancer.suit : type === 'yeti' ? P.zyeti.fur : type === 'football' ? P.zfootball.jersey : type === 'mummy' ? P.zmummy.wrap : P.zbasic.body;
     const darkCol = type === 'king' ? P.zking.dark : type === 'garg' ? P.zgarg.dark : type === 'imp' ? P.zimp.dark : type === 'dancer' ? P.zdancer.dark : type === 'yeti' ? P.zyeti.dark : type === 'football' ? P.zfootball.dark : type === 'mummy' ? P.zmummy.dark : P.zbasic.dark;
     const headCol = type === 'garg' ? P.zgarg.head : type === 'yeti' ? P.zyeti.face : type === 'mummy' ? P.zmummy.wrap : P.zbasic.head;
@@ -897,10 +922,10 @@ const ART = (() => {
     // 手臂
     const arm = o.eat ? Math.sin(t * 14) * 6 : walk * 3;
     if (type === 'garg') {
-      const sw = o.smash || 0;
-      c.save(); c.translate(-14, -50); c.rotate(-0.5 + sw * 1.5);
+      const sw = o.smash || 0, wd = o.wind || 0;
+      c.save(); c.translate(-14, -50); c.rotate(-0.5 + wd * 1.4 - sw * 1.5);
       line(c, [[0, 0], [-22, -14]], 9, bodyCol);
-      c.save(); c.translate(-22, -14); c.rotate(-0.4);
+      c.save(); c.translate(-22, -14); c.rotate(-0.4 + wd * 0.3 - sw * 0.3);
       line(c, [[0, 0], [0, -26]], 6, P.zgarg.hammer);
       rr(c, -13, -44, 26, 20, 5); c.fillStyle = '#8fa0ac'; c.fill(); c.lineWidth = 4; c.strokeStyle = INK; c.stroke();
       line(c, [[-13, -34], [13, -34]], 3, '#6a7a86');

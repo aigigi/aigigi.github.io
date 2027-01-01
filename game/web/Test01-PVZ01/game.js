@@ -164,7 +164,7 @@ const ZOMBIES = {
   rabbit: { name: '兔兔跑者', hp: 80, speed: 40, dps: 30, coins: 6 },
   sheep:  { name: '绵羊胖胖', hp: 260, speed: 16, dps: 35, coins: 10 },
   pot:    { name: '铁锅骑士', hp: 420, speed: 20, dps: 35, coins: 12 },
-  king:   { name: '僵尸大王', hp: 1600, speed: 12, dps: 60, coins: 100 },
+  king:   { name: '僵尸大王', hp: 6400, speed: 12, dps: 300, coins: 100 }, // 咬伤×5、攻速×2 → DPS 为普通僵尸 10 倍
   cone:   { name: '路障娃娃', hp: 220, speed: 22, dps: 30, coins: 8 },
   vault:  { name: '跳跳杆手', hp: 160, speed: 34, dps: 30, coins: 10 },
   news:   { name: '读报僵尸', hp: 180, speed: 16, dps: 30, coins: 9 },
@@ -369,7 +369,7 @@ const AU = (() => {
     }
   }
   // ---- 作者侧音频资产：audio/manifest.json 声明的文件 → 背景音乐 / 音效 ----
-  const ASSET_V = '0.0.6-b2';
+  const ASSET_V = '0.0.7';
   const assets = { bgm: null, sfx: {} };
   let bgmSrc = null, offCtx = null;
   function decode(ab) {
@@ -794,7 +794,7 @@ function startBattle(opt) {
   show('battle');
   fitCanvas();
   if (window.innerHeight > window.innerWidth && window.innerWidth < 820) $('#rotate-hint').classList.remove('hidden');
-  if (opt.mode === 'zen') toast('阳光无限，随便种，放松一下～');
+  if (opt.mode === 'zen') banner('僵尸不会来了！慢慢种吧！');
   else if (opt.mode === 'endless') banner('无尽挑战 · 开始！');
   else banner('关卡 ' + (opt.li + 1) + ' · ' + lv.name);
 }
@@ -842,11 +842,17 @@ function addParts(x, y, n, col, spd, kind) {
   }
 }
 function addText(x, y, txt, col) { B.texts.push({ x, y, txt, col, t: 0 }); }
+function addSmoke(x, y, n, big) {
+  for (let i = 0; i < n; i++) B.parts.push({ x: x + rnd(-14, 14), y: y + rnd(-10, 6), vx: rnd(-24, 24), vy: rnd(-70, -30), r: rnd(big ? 16 : 8, big ? 30 : 14), col: ['#5b5b66', '#6e6e7a', '#494954'][ri(0, 2)], t: 0, life: rnd(0.7, 1.3), kind: 'smoke' });
+}
+function addAsh(x, y, gy, n) {
+  for (let i = 0; i < n; i++) B.parts.push({ x: x + rnd(-16, 16), y: y + rnd(-70, -10), vx: rnd(-70, 70), vy: rnd(-40, 30), r: rnd(2.5, 5.5), col: ['#26262e', '#33333c', '#1c1c22'][ri(0, 2)], t: 0, life: rnd(0.9, 1.5), kind: 'ash', gy, rot: rnd(0, 6), vr: rnd(-6, 6) });
+}
 function spawnSun(x, y, fromPlant, value) {
   B.suns.push({ x, y, ty: fromPlant ? y : rnd(LAWN.top + 40, LAWN.top + 460), state: fromPlant ? 'rest' : 'fall', t: 0, life: 9, value: value || B.sunVal, pop: fromPlant ? 1 : 0 });
 }
 const effCost = p => (p === 'shroom' && B && B.lv && B.lv.night) ? 0 : PLANTS[p].cost;
-const FUSE = { chili: 0.9, iceshroom: 1.2, doom: 1.5, blover: 0.8 };
+const FUSE = { chili: 1.0, iceshroom: 1.2, doom: 1.5, blover: 0.8 };
 const isSpike = t => t === 'spikeweed' || t === 'spikerock';
 const isWall = t => t === 'coconut' || t === 'tallnut' || t === 'garlic';
 function umbrellaNear(r, c) {
@@ -860,6 +866,7 @@ function placePlant(p, r, c) {
     type: p, r, c, hp: d.hp * hpMul, maxHp: d.hp * hpMul,
     timer: p === 'sunflower' || p === 'twin' ? 12 : p === 'sunshroom' ? 10 : p === 'goldmagnet' ? 6 : p === 'cob' ? 8 : rnd(0.3, 0.8),
     act: 0, fuse: FUSE[p] || 0, chew: 0, hurt: 0, hold: null, holdT: 0, seed: rnd(0, 6),
+    lungeT: 0, lungeDx: 0,
     grow: 0, age: 0, hide: false, shell: 0, shellMax: 0,
   });
   if (B.mode !== 'zen') B.sun -= effCost(p);
@@ -914,7 +921,7 @@ function bite(z, target, d, dt) {
     return;
   }
   z.eat = true; target.hurt = 0.2;
-  if (Math.random() < dt * 2) AU.sfx('chomp');
+  if (Math.random() < dt * (z.type === 'king' ? 4 : 2)) AU.sfx('chomp');
   if (target.shell > 0) {
     target.shell -= d.dps * 0.5 * dt;
     if (target.shell <= 0) { target.shell = 0; addParts(plantX(target.c), plantY(target.r) - 40, 10, '#e8843a', 160); }
@@ -990,12 +997,17 @@ function cobImpact(s) {
 }
 const canHitFly = k => k === 'spike' || k === 'star' || k === 'melon' || k === 'wmelon' || k === 'cob' || k === 'kernel' || k === 'butter';
 function explode(r, c) {
-  B.shake = 12;
+  const px = plantX(c), py = plantY(r) - 40;
+  B.shake = 16;
   AU.sfx('boom');
-  addParts(plantX(c), plantY(r) - 40, 34, '#ff8a5c', 320);
-  addParts(plantX(c), plantY(r) - 40, 18, '#ffd23e', 260, 'star');
+  B.parts.push({ x: px, y: py, vx: 0, vy: 0, r: LAWN.cell * 1.7, col: '#ffd23e', t: 0, life: 0.32, kind: 'flash' });
+  B.parts.push({ x: px, y: py, vx: 0, vy: 0, r: LAWN.cell * 1.75, col: '#ff8a5c', t: 0, life: 0.5, kind: 'ring' });
+  addParts(px, py, 46, '#ff8a5c', 380);
+  addParts(px, py, 26, '#ffd23e', 300, 'star');
+  addParts(px, py, 18, '#ff5a4e', 220);
+  addSmoke(px, py - 10, 22, true);
   B.zombies.forEach(z => {
-    if (Math.abs(z.row - r) <= 1 && Math.abs(z.x - plantX(c)) < LAWN.cell * 1.6 && !z.dying) { z.hp = 0; killZombie(z); }
+    if (Math.abs(z.row - r) <= 1 && Math.abs(z.x - px) < LAWN.cell * 1.6 && !z.dying) { z.hp = 0; z.burnt = true; killZombie(z); addAsh(z.x, plantY(z.row), plantY(z.row) + 2, 10); }
   });
   B.plants.delete(key(r, c));
 }
@@ -1049,6 +1061,8 @@ function update(dt) {
       B.endlessWave++;
       B.endlessNext = B.elapsed + 22;
       endlessWave(B.endlessWave);
+      SV.bestEndless = Math.max(SV.bestEndless, B.endlessWave - 1);
+      persist();
     }
     $('#wave-fill').style.width = clamp(B.endlessTotal ? B.endlessKilled / B.endlessTotal * 100 : 0, 0, 100) + '%';
   }
@@ -1108,12 +1122,14 @@ function update(dt) {
         AU.sfx('shoot');
       }
     } else if (p.type === 'chomper') {
+      p.lungeT = Math.max(0, p.lungeT - dt);
       if (p.chew > 0) { p.chew -= dt; }
       else {
         p.timer -= dt;
-        const target = B.zombies.find(z => z.row === p.r && !z.dying && !z.jumpH && z.x > px - 24 && z.x < px + 135);
+        const target = B.zombies.find(z => z.row === p.r && !z.dying && !z.jumpH && z.x > px - 24 && z.x < px + 235);
         if (p.timer <= 0 && target) {
           p.act = 1;
+          p.lungeT = 0.5; p.lungeDx = clamp(target.x - px, 0, 235);
           if (target.type === 'garg' || target.type === 'king') {
             hurt(target, 300 * dmgMul); p.timer = 1.6;
             addParts(target.x - 10, plantY(target.row) - 60, 8, '#6cbf4a', 180);
@@ -1372,7 +1388,16 @@ function update(dt) {
   // 僵尸
   for (let i = B.zombies.length - 1; i >= 0; i--) {
     const z = B.zombies[i];
-    if (z.dying) { z.dying += dt * 1.5; if (z.dying >= 1) { B.zombies.splice(i, 1); if (B.mode === 'endless') B.endlessKilled++; } continue; }
+    if (z.dying) {
+      z.dying += dt * (z.burnt ? 0.9 : 1.5);
+      if (z.burnt) {
+        const gy = plantY(z.row) + 2;
+        if (z.dying < 0.4 && Math.random() < dt * 26) addSmoke(z.x, plantY(z.row) - 60, 1);
+        if (z.dying > 0.3 && z.dying < 0.85 && Math.random() < dt * 40) addAsh(z.x, plantY(z.row), gy, 1);
+      }
+      if (z.dying >= 1) { B.zombies.splice(i, 1); if (B.mode === 'endless') B.endlessKilled++; }
+      continue;
+    }
     z.slow = Math.max(0, z.slow - dt);
     z.hit = Math.max(0, (z.hit || 0) - dt);
     z.freeze = Math.max(0, (z.freeze || 0) - dt);
@@ -1443,7 +1468,7 @@ function update(dt) {
           }
         } else {
           z.invuln = false;
-          const target = Array.from(B.plants.values()).find(p => p.r === z.row && plantX(p.c) < z.x + 62 && plantX(p.c) > z.x + 4);
+          const target = Array.from(B.plants.values()).find(p => p.r === z.row && p.type !== 'chili' && plantX(p.c) < z.x + 62 && plantX(p.c) > z.x + 4);
           if (target) bite(z, target, d, dt);
           else { z.eat = false; z.x += (d.speed / 3) * slowMul * dt; }
           if (z.x > W + 60) B.zombies.splice(i, 1);
@@ -1574,7 +1599,10 @@ function update(dt) {
               addText(plantX(tp.c), plantY(tp.r) - 80, '砸扁！', '#ff5a4e');
               AU.sfx('smash');
             }
-          } else z.x -= speed * slowMul * dt;
+          } else {
+            z.smash = 2.4;
+            z.x -= speed * slowMul * dt;
+          }
         } else if (z.type === 'catapult') {
           z.lobAct = Math.max(0, z.lobAct - dt * 3);
           if (!z.halt && z.x <= 980) z.halt = true;
@@ -1597,7 +1625,7 @@ function update(dt) {
           z.x -= speed * slowMul * dt;
           if (z.x > W + 60) { B.zombies.splice(i, 1); toast('雪怪毛毛跑掉了…'); continue; }
         } else {
-          const target = Array.from(B.plants.values()).find(p => p.r === z.row && plantX(p.c) > z.x - 62 && plantX(p.c) < z.x - 4);
+          const target = Array.from(B.plants.values()).find(p => p.r === z.row && p.type !== 'chili' && plantX(p.c) > z.x - 62 && plantX(p.c) < z.x - 4);
           if (target && isSpike(target.type)) {
             z.eat = false;
             if (!z.fly) hurt(z, (target.type === 'spikerock' ? 45 : 22) * dt);
@@ -1628,7 +1656,12 @@ function update(dt) {
   // 粒子 / 文字
   for (let i = B.parts.length - 1; i >= 0; i--) {
     const p = B.parts[i]; p.t += dt;
-    p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 500 * dt;
+    p.x += p.vx * dt; p.y += p.vy * dt;
+    if (p.kind === 'smoke') { p.vy -= 60 * dt; p.vx *= 0.98; }
+    else if (p.kind === 'ash') {
+      p.vy += 500 * dt; p.rot += p.vr * dt;
+      if (p.y >= p.gy) { p.y = p.gy; p.vy = 0; p.vx *= 0.8; p.vr *= 0.8; }
+    } else if (p.kind !== 'flash' && p.kind !== 'ring') p.vy += 500 * dt;
     if (p.t >= p.life) B.parts.splice(i, 1);
   }
   B.leafTimer -= dt;
@@ -1754,7 +1787,7 @@ function render() {
       cx.save(); cx.translate(plantX(p.c), plantY(p.r));
       if (p.hurt > 0) cx.translate(rnd(-2.5, 2.5), rnd(-1.5, 1.5));
       if (B.hover && B.shovel && B.hover.r === r && B.hover.c === p.c) cx.globalAlpha = 0.6;
-      ART.plant(cx, p.type, B.t + p.seed, { act: p.act, hp: p.hp / p.maxHp, fuse: FUSE[p.type] ? 1 - p.fuse / FUSE[p.type] : 0, chew: p.chew > 0 ? p.chew / 12 : 0, hold: p.hold, seed: p.seed, shell: p.shellMax ? p.shell / p.shellMax : 0, hide: p.hide, grow: p.grow });
+      ART.plant(cx, p.type, B.t + p.seed, { act: p.act, hp: p.hp / p.maxHp, fuse: FUSE[p.type] ? 1 - p.fuse / FUSE[p.type] : 0, chew: p.chew > 0 ? p.chew / 12 : 0, hold: p.hold, seed: p.seed, shell: p.shellMax ? p.shell / p.shellMax : 0, hide: p.hide, grow: p.grow, lunge: p.lungeT > 0 ? Math.sin(Math.PI * (1 - p.lungeT / 0.5)) : 0, lungeDx: p.lungeDx });
       cx.restore();
       if (p.hp < p.maxHp && p.type !== 'chili') {
         const x = plantX(p.c), y = plantY(p.r) - 100;
@@ -1769,6 +1802,17 @@ function render() {
       ART.plant(cx, B.sel, B.t, {}); cx.restore();
     }
     for (const z of B.zombies) if (z.row === r) {
+      if (z.burnt) {
+        const d = z.dying || 0;
+        const mound = clamp((d - 0.3) / 0.4, 0, 1);
+        const fade = 1 - clamp((d - 0.7) / 0.3, 0, 1);
+        cx.save(); cx.globalAlpha = fade * 0.9;
+        cx.fillStyle = '#26262e';
+        cx.beginPath(); cx.ellipse(z.x, plantY(r) + 3, 26 * mound + 6, 8 * mound + 2, 0, 0, Math.PI * 2); cx.fill();
+        cx.fillStyle = '#3d3d47';
+        cx.beginPath(); cx.ellipse(z.x, plantY(r) + 1, 17 * mound + 3, 5 * mound + 1, 0, 0, Math.PI * 2); cx.fill();
+        cx.restore();
+      }
       cx.save();
       let zy = plantY(r) + 4;
       if (z.type === 'balloon') zy -= 80;
@@ -1776,7 +1820,7 @@ function render() {
       cx.translate(z.x, zy);
       const hk = z.hit || 0;
       if (hk > 0) cx.scale(1 + hk * 0.8, 1 - hk * 0.6);
-      ART.zombie(cx, z.type, B.t + z.seed, { eat: z.eat, slow: z.slow > 0, dying: z.dying, hp: z.hp / z.maxHp, seed: z.seed, jump: z.jumpH || 0, vault: z.vault, rage: z.rage, coneOff: z.coneOff, bucketOff: z.bucketOff, helmOff: z.helmOff, screenOff: z.screenOff, smash: z.smashAct || 0, threw: z.threw, pogoOff: z.pogo === 'off', disarmed: z.disarmed, potOff: z.potOff, summon: z.summonAct || 0, flee: z.flee, lob: z.lobAct || 0, fly: z.fly, pop: z.pop, dig: z.dstate === 'dig', bungee: z.bstate, freeze: z.freeze > 0, boss: z.act || 0, open: z.open, halt: z.halt });
+      ART.zombie(cx, z.type, B.t + z.seed, { eat: z.eat, slow: z.slow > 0, dying: z.dying, burnt: z.burnt, hp: z.hp / z.maxHp, seed: z.seed, jump: z.jumpH || 0, vault: z.vault, rage: z.rage, coneOff: z.coneOff, bucketOff: z.bucketOff, helmOff: z.helmOff, screenOff: z.screenOff, smash: z.smashAct || 0, wind: z.type === 'garg' ? clamp(1 - z.smash / 2.4, 0, 1) : 0, threw: z.threw, pogoOff: z.pogo === 'off', disarmed: z.disarmed, potOff: z.potOff, summon: z.summonAct || 0, flee: z.flee, lob: z.lobAct || 0, fly: z.fly, pop: z.pop, dig: z.dstate === 'dig', bungee: z.bstate, freeze: z.freeze > 0, boss: z.act || 0, open: z.open, halt: z.halt });
       cx.restore();
       if (!z.dying && z.hp < z.maxHp && z.dstate !== 'dig') {
         const y = plantY(r) - (z.type === 'zomboss' ? 372 : z.type === 'king' || z.type === 'garg' ? 175 : z.type === 'imp' ? 72 : z.type === 'yeti' ? 126 : z.type === 'catapult' || z.type === 'zomboni' ? 150 : z.type === 'balloon' ? 190 : 116);
@@ -1810,9 +1854,14 @@ function render() {
   });
   // 粒子
   B.parts.forEach(p => {
-    cx.globalAlpha = 1 - p.t / p.life;
+    const k = p.t / p.life;
+    cx.globalAlpha = 1 - k;
     if (p.kind === 'star') ART.star(cx, p.x, p.y, p.r, p.col, p.t * 6);
-    else { cx.fillStyle = p.col; cx.beginPath(); cx.arc(p.x, p.y, p.r * (1 - p.t / p.life), 0, Math.PI * 2); cx.fill(); }
+    else if (p.kind === 'smoke') { cx.globalAlpha = (1 - k) * 0.45; cx.fillStyle = p.col; cx.beginPath(); cx.arc(p.x, p.y, p.r * (0.6 + k * 2.0), 0, Math.PI * 2); cx.fill(); }
+    else if (p.kind === 'ring') { cx.globalAlpha = (1 - k) * 0.8; cx.strokeStyle = p.col; cx.lineWidth = 2 + 8 * (1 - k); cx.beginPath(); cx.arc(p.x, p.y, p.r * (0.25 + k * 0.75), 0, Math.PI * 2); cx.stroke(); }
+    else if (p.kind === 'flash') { cx.globalAlpha = (1 - k) * 0.7; cx.fillStyle = p.col; cx.beginPath(); cx.arc(p.x, p.y, p.r * (0.4 + k * 0.6), 0, Math.PI * 2); cx.fill(); }
+    else if (p.kind === 'ash') { cx.save(); cx.translate(p.x, p.y); cx.rotate(p.rot || 0); cx.fillStyle = p.col; cx.fillRect(-p.r, -p.r * 0.7, p.r * 2, p.r * 1.4); cx.restore(); }
+    else { cx.fillStyle = p.col; cx.beginPath(); cx.arc(p.x, p.y, p.r * (1 - k), 0, Math.PI * 2); cx.fill(); }
   });
   cx.globalAlpha = 1;
   // 浮字
@@ -1886,7 +1935,7 @@ $('#btn-speed').onclick = () => { B.speed = B.speed === 1 ? 2 : 1; $('#btn-speed
 $('#btn-pause').onclick = () => { B.paused = true; $('#overlay-pause').classList.remove('hidden'); AU.sfx('click'); };
 $('#btn-resume').onclick = () => { B.paused = false; $('#overlay-pause').classList.add('hidden'); AU.sfx('click'); };
 $('#btn-restart-pause').onclick = () => { AU.sfx('click'); startBattle({ mode: B.mode, li: B.li }); };
-$('#btn-quit-pause').onclick = () => { AU.sfx('click'); const m = B.mode; B = null; show(m === 'level' ? 'levels' : 'menu'); };
+$('#btn-quit-pause').onclick = () => { AU.sfx('click'); const m = B.mode; if (m === 'endless' && B) { SV.bestEndless = Math.max(SV.bestEndless, Math.max(0, B.endlessWave - 1)); persist(); } B = null; show(m === 'level' ? 'levels' : 'menu'); };
 $('#btn-result-map').onclick = () => { AU.sfx('click'); const m = B.mode; B = null; show(m === 'level' ? 'levels' : 'menu'); };
 $('#btn-result-retry').onclick = () => { AU.sfx('click'); startBattle({ mode: B.mode, li: B.li }); };
 $('#btn-result-next').onclick = () => { AU.sfx('click'); startBattle({ mode: 'level', li: B.li + 1 }); };
